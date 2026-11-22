@@ -35,6 +35,7 @@ import { startCropMaxSize } from '../features/garden/cropMaxSize';
 import { startJournalSeeds } from '../features/journalSeeds';
 import { startMountStateTracker } from '../store/mountState';
 import { startLocker } from '../features/locker/index';
+import { startAutoStore } from '../features/autoStore';
 import { startSuperCleanser } from '../features/superCleanser';
 import { startGardenQol } from '../features/gardenQol/index';
 import { startCropBoostTracker } from '../features/pets/cropBoostTracker';
@@ -217,6 +218,7 @@ export async function runFeaturePhases(cfg: QpmConfig): Promise<void> {
 
   // Phase 7c: Action guard
   startLocker();
+  startAutoStore();
   // superCleanser's capture-phase keydown MUST register before gardenQol's
   // instaAction (which calls stopImmediatePropagation) or it never fires.
   try {

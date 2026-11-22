@@ -33,6 +33,17 @@ describe('walkPlantSlots', () => {
         2: { objectType: 'plant', slots: [null, { species: 'Carrot' }, slot(0, { mutations: ['Wet', 5], size: undefined })] },
       },
     });
-    expect(out).toEqual([{ tileKey: 'g:2', slotId: 0, startTime: 1000, species: 'Carrot', mutations: ['Wet'], size: null }]);
+    expect(out).toEqual([{
+      tileKey: 'g:2', slotId: 0, startTime: 1000, species: 'Carrot', baseSpecies: null, mutations: ['Wet'], size: null, locked: false,
+    }]);
+  });
+
+  it('reports the tile plant and the game padlock (only locked: true counts)', () => {
+    const out = walkPlantSlots({
+      tileObjects: {
+        4: { objectType: 'plant', species: 'Starweaver', slots: [slot(0, { species: 'StarweaverRare', locked: true }), slot(1, { locked: false }), slot(2, { locked: 'yes' })] },
+      },
+    });
+    expect(out.map((s) => [s.baseSpecies, s.locked])).toEqual([['Starweaver', true], ['Starweaver', false], ['Starweaver', false]]);
   });
 });

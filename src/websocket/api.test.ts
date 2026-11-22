@@ -85,3 +85,26 @@ describe('sendRoomAction with a send guard installed', () => {
     expect(next).toEqual({ ok: true, transport: 'legacy' });
   });
 });
+
+describe('SetGrowSlotLock', () => {
+  it('rejects payloads off the wire schema', () => {
+    for (const bad of [
+      { slot: 1, growSlotId: 0 },
+      { slot: -1, growSlotId: 0, locked: true },
+      { slot: 1.5, growSlotId: 0, locked: true },
+      { slot: 1, growSlotId: '0', locked: true },
+      { slot: 1, growSlotId: 0, locked: 'yes' },
+    ]) {
+      expect(sendRoomAction('SetGrowSlotLock', bad, { skipThrottle: true })).toEqual({ ok: false, reason: 'invalid_payload' });
+    }
+    expect(room.sent).toEqual([]);
+  });
+
+  it('sends a valid lock as an envelope; the throttle is per tile and grow slot', () => {
+    const first = sendRoomAction('SetGrowSlotLock', { slot: 41, growSlotId: 0, locked: true });
+    expect(first.ok && first.transport).toBe('envelope');
+    expect(sendRoomAction('SetGrowSlotLock', { slot: 41, growSlotId: 1, locked: true }).ok).toBe(true);
+    expect(sendRoomAction('SetGrowSlotLock', { slot: 42, growSlotId: 0, locked: true }).ok).toBe(true);
+    expect(sendRoomAction('SetGrowSlotLock', { slot: 41, growSlotId: 0, locked: false })).toEqual({ ok: false, reason: 'throttled' });
+  });
+});

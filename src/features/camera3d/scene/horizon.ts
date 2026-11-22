@@ -112,6 +112,7 @@ export function createHorizon(caps: Caps, floor: Floor, getScan: () => TileScan,
   // Released with the floor bakes (≈5 MB kept through 2D before, A V7); warm() or the next entry bakes it again.
   function releaseStrip(): void {
     floorScan = null;
+    s.tileData.release?.();
     if (!strip) return;
     shader.resources.uSkyTexture = white;
     shader.resources.uSkySampler = white.style;
@@ -154,6 +155,7 @@ export function createHorizon(caps: Caps, floor: Floor, getScan: () => TileScan,
       strip?.destroy(true);
       strip = null;
       floorScan = null;
+      s.tileData.release?.();
     },
   };
 }

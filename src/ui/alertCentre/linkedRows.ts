@@ -11,6 +11,9 @@ import { openPopupSilencerWindow } from '../pets/popupSilencerWindow';
 import { getPinLook } from '../shop/restockAlerts/itemLook';
 import { getRestockCardSize, PIN_ROW_ID, previewRestockCardSize, setRestockCardSize } from '../shop/restockAlerts/cardSize';
 import { closeForecastWidget, isForecastWidgetOpen, onForecastWidgetOpenChange, openForecastWidget } from '../forecastWidget';
+import { onPhonePushChange } from '../../features/shop/phonePushPrefs';
+import { startPhonePushSync } from '../shop/phonePushFlow';
+import { openPhonePushWindow, PHONE_PUSH_LOOK } from '../shop/phonePushWindow';
 import { POPUPS_LOOK } from './popupsLook';
 
 /** Drag previews on the open cards; release stores. */
@@ -36,6 +39,10 @@ export interface LinkedRow extends Pick<AlertRowDef, 'icon' | 'summary' | 'accen
   cardSize?: CardSizeHooks;
   /** The producer sends desktop notifications under this row id (ALR-13 PD2: pins via `desktopRelay.ts`). */
   desktop?: boolean;
+  /** A one-click button before "Open" (ALR-8.3 Sync). */
+  action?: { labelKey: string; run: () => void };
+  /** Repaint the card when the producer's own state changes outside the centre. */
+  onChange?: (cb: () => void) => () => void;
 }
 
 const openTile = (tileId: string) => (): void => { getTileDefinition(tileId)?.action(); };
@@ -86,6 +93,16 @@ export function getLinkedRows(): LinkedRow[] {
       icon: () => (isSpritesReady() ? getPinLook(loadTrackedSet()).iconUrl : null) ?? uiSprite(SPRITE_PINS),
       summary: restockSummary,
       accent: () => getPinLook(loadTrackedSet()).accent ?? 'var(--qpm-accent)',
+    },
+    {
+      id: 'linked.phonePush',
+      group: 'shops',
+      labelKey: 'feature.phonePush.title',
+      noteKey: 'feature.phonePush.cardNote',
+      open: openPhonePushWindow,
+      action: { labelKey: 'feature.phonePush.cardSync', run: () => { void startPhonePushSync(); } },
+      onChange: onPhonePushChange,
+      ...PHONE_PUSH_LOOK,
     },
     {
       id: 'linked.popups',

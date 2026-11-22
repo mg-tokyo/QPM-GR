@@ -14,7 +14,7 @@ const { createSizeEdgeTracker, edgeQualifies } = await import('./core');
 const cms = await import('./index');
 
 const slot = (over: Partial<WalkedSlot> = {}): WalkedSlot => ({
-  tileKey: 'g:1', slotId: 0, startTime: 1000, species: 'Carrot', mutations: [], size: 90, ...over,
+  tileKey: 'g:1', slotId: 0, startTime: 1000, species: 'Carrot', baseSpecies: 'Carrot', mutations: [], size: 90, locked: false, ...over,
 });
 const logged = (species: string): Journal => ({ produce: { [species]: { variantsLogged: [{ variant: 'Max Weight' }] } } });
 const filter = { unloggedJournal: true, species: [] as string[] };

@@ -6,6 +6,7 @@ import { getEngineSystem } from '../../utils/quinoaEngine';
 import { isRecord } from '../../utils/typeGuards';
 import { checkDepthKeys, depthSamples } from './math/depth';
 import { checkTileLayout } from './scene/tileArt';
+import { isTileMesh, tileMeshData } from './scene/tileMesh';
 import type { Caps, DirectionalInputLike, EngineSystems, Node3, PixiClasses, RendererLike, SceneRefs, TileDataLike } from './types';
 
 export type CapsResult = { ok: true; caps: Caps } | { ok: false; missing: string[]; ready: boolean };
@@ -38,22 +39,25 @@ function findNode(root: unknown, pred: (n: Record<string, unknown>) => boolean, 
 export interface SceneParts { camera: Node3 | null; world: Node3 | null; ground: Node3 | null; weather: Node3 | null; tilemap: Node3 | null; tileData: TileDataLike | null }
 
 const holdsPoints = (c: Node3): boolean => isRecord(c.children?.[0]) && 'pointsBuf' in (c.children[0] as object);
-// Game 1973 wraps the composite tilemap in `Ground > Tiles`; earlier builds put it directly under Ground.
-function findTilemap(ground: Node3): Node3 | null {
-  for (const c of ground.children) {
-    if (holdsPoints(c)) return c;
-    const inner = c.children?.find(holdsPoints);
-    if (inner) return inner;
+// Before 1973 the composite tilemap sat directly under Ground; 1973 wrapped it in `Ground > Tiles`; 2162 replaced it there
+// with a tile mesh that has no points buffer (scene/tileMesh.ts). `Tiles` goes first: TravelForest builds its own tiles.
+function findTilemap(ground: Node3): Pick<SceneParts, 'tilemap' | 'tileData'> | null {
+  const kids = [...ground.children].sort((a, b) => Number(b.label === 'Tiles') - Number(a.label === 'Tiles'));
+  for (const c of kids) {
+    for (const n of [c, ...(c.children ?? [])]) {
+      if (holdsPoints(n)) return { tilemap: n, tileData: n.children[0] as unknown as TileDataLike };
+      if (isTileMesh(n)) return { tilemap: n, tileData: tileMeshData(n) };
+    }
   }
   return null;
 }
 
-/** The Camera layers by label and the tilemap by its points buffer, null where absent (no checks). */
+/** The Camera layers by label and the tilemap by its tile data, null where absent (no checks). */
 export function findSceneParts(stage: unknown): SceneParts {
   const camera = findStageLayer(stage, 'Camera') as Node3 | null;
   const world = childByLabel(camera, 'World'), ground = childByLabel(camera, 'Ground'), weather = childByLabel(camera, 'Weather');
-  const tilemap = ground ? findTilemap(ground) : null;
-  return { camera, world, ground, weather, tilemap, tileData: tilemap ? (tilemap.children[0] as unknown as TileDataLike) : null };
+  const tm = ground ? findTilemap(ground) : null;
+  return { camera, world, ground, weather, tilemap: tm?.tilemap ?? null, tileData: tm?.tileData ?? null };
 }
 
 const SCENE_LAYERS = new Set(['camera', 'world', 'ground', 'weather', 'tilemap']);

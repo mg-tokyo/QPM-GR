@@ -23,6 +23,7 @@ import {
   isFiniteNumber,
   isNonEmptyString,
   isValidPurchaseShopItem,
+  isValidSetGrowSlotLock,
   type MovePetTeamPayload,
   type PickupPetPayload,
   type PlacePetPayload,
@@ -75,6 +76,7 @@ export type RoomActionType =
   | 'SetSelectedItem'
   | 'PickupObject'
   | 'DropObject'
+  | 'SetGrowSlotLock'
   // Keep the SetRiddenPet member as the final entry of this union — the
   // QPM FULL PRIVATE overlay's apply-transforms.js anchors ws:extend-union
   // to that literal line and inserts automation-only types after it. Add
@@ -361,6 +363,8 @@ function validatePayload(type: RoomActionType, payload: Record<string, unknown>)
     case 'PickupObject':
     case 'DropObject':
       return true;
+    case 'SetGrowSlotLock':
+      return isValidSetGrowSlotLock(payload);
     default:
       return false;
   }
@@ -410,6 +414,8 @@ function getThrottleKey(type: RoomActionType, payload: Record<string, unknown>):
       return `${type}:${String(payload.slot ?? '')}:${String(payload.slotsIndex ?? '')}`;
     case 'RemoveGardenObject':
       return `${type}:${String(payload.slot ?? '')}:${String(payload.slotType ?? '')}`;
+    case 'SetGrowSlotLock':
+      return `${type}:${String(payload.slot ?? '')}:${String(payload.growSlotId ?? '')}`;
     case 'CropCleanser':
     case 'MutationPotion':
       return `${type}:${String(payload.tileObjectIdx ?? '')}:${String(payload.growSlotIdx ?? '')}`;

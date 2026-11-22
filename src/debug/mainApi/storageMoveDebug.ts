@@ -35,11 +35,13 @@ function counts(itemId: string, storageId: StorageId): Counts {
   };
 }
 
-async function move(direction: 'take' | 'put', itemId: string, storageId: StorageId) {
+async function move(direction: 'take' | 'put', itemId: string, storageId: StorageId, quantity?: number) {
   if (!(storageId in STORAGE_KEYS)) return { error: `storageId must be one of ${Object.keys(STORAGE_KEYS).join(', ')}` };
+  if (quantity !== undefined && !(Number.isInteger(quantity) && quantity >= 1)) return { error: 'quantity must be an integer >= 1' };
   const before = counts(itemId, storageId);
   const type = direction === 'take' ? 'RetrieveItemFromStorage' : 'PutItemInStorage';
-  const sent = sendRoomAction(type, { itemId, storageId }, { skipThrottle: true });
+  const payload = quantity === undefined ? { itemId, storageId } : { itemId, storageId, quantity };
+  const sent = sendRoomAction(type, payload, { skipThrottle: true });
   if (!sent.ok) return { sent: sent.reason ?? 'refused', before };
   let reply = 'none (legacy transport, no server answer)';
   if (sent.awaitResult) {
@@ -54,12 +56,12 @@ async function move(direction: 'take' | 'put', itemId: string, storageId: Storag
   return { sent: 'ok', reply, before, after: counts(itemId, storageId) };
 }
 
-/** QPM_DEBUG_API.storageMove: the INP-5.1 hand test, one whole-stack move per call (MoveItem on the wire). */
+/** QPM_DEBUG_API.storageMove: the INP-5.1 / GRD-2.1 hand tests, one move per call (MoveItem on the wire). */
 export const storageMoveDebugApi = {
   storageMove: {
     /** Storage → bag, whole stack. itemId = seed species, toolId or decorId (charged crystal: its instance id). */
     take: (itemId: string, storageId: StorageId) => move('take', itemId, storageId),
-    /** Bag → storage, whole stack. */
-    put: (itemId: string, storageId: StorageId) => move('put', itemId, storageId),
+    /** Bag → storage: `quantity` items, or the whole stack when omitted. */
+    put: (itemId: string, storageId: StorageId, quantity?: number) => move('put', itemId, storageId, quantity),
   },
 };

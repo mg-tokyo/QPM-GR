@@ -60,3 +60,11 @@ export function isValidPurchaseShopItem(p: PurchaseShopItemPayload): boolean {
     && !!p.item && isNonEmptyString(p.item.itemType)
     && (p.quantity === undefined || (Number.isInteger(p.quantity) && p.quantity >= 1));
 }
+
+const isIndex = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+// Live 2118 schema: {slot: number, growSlotId: number, locked: boolean}; slot = the dirt tile's
+// localTileIndex (no tile type on the wire), growSlotId = GrowSlot.slotId. A set, not a toggle.
+export function isValidSetGrowSlotLock(p: Record<string, unknown>): boolean {
+  return isIndex(p.slot) && isIndex(p.growSlotId) && typeof p.locked === 'boolean';
+}

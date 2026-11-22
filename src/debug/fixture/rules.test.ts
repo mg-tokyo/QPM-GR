@@ -37,6 +37,7 @@ function session(over: Partial<SessionState> = {}): SessionState {
     ownedSlots: new Set(),
     ownedPetIds: new Set(),
     ownedItemIds: new Set(),
+    storableSeeds: new Set(),
     ...over,
   };
 }
@@ -197,6 +198,12 @@ describe('judgeSend: owned-slot actions', () => {
   it('RemoveGardenObject on another tile type with an owned index is refused', () => {
     expect(reasonOf(judge('RemoveGardenObject', { slot: 4, slotType: 'Boardwalk' }, owned))).toBe('slot-protected');
   });
+  it('SetGrowSlotLock on an owned slot is allowed both ways, unowned or missing slot refused', () => {
+    expect(judge('SetGrowSlotLock', { slot: 4, growSlotId: 0, locked: true }, owned).allow).toBe(true);
+    expect(judge('SetGrowSlotLock', { slot: 4, growSlotId: 0, locked: false }, owned).allow).toBe(true);
+    expect(reasonOf(judge('SetGrowSlotLock', { slot: 5, growSlotId: 0, locked: true }, owned))).toBe('slot-protected');
+    expect(reasonOf(judge('SetGrowSlotLock', { growSlotId: 0, locked: true }, owned))).toBe('slot-protected');
+  });
 });
 
 describe('judgeSend: FeedPet', () => {
@@ -239,6 +246,20 @@ describe('judgeSend: pets and items', () => {
     expect(judge('MoveItem', { from: 'inventory', to: 'PetHutch', itemId: 'pet-1' }, s, l).allow).toBe(true);
     expect(judge('MoveItem', { from: 'inventory', to: 'SeedSilo', itemId: 'c-1' }, s, l).allow).toBe(true);
     expect(reasonOf(judge('MoveItem', { from: 'inventory', to: 'SeedSilo', itemId: 'c-9' }, s, l))).toBe('item-protected');
+  });
+  it('a seed purchase marks its species storable; an egg or refused purchase marks nothing', () => {
+    expect(judge('PurchaseShopItem', buySeed('Carrot', 2)).effects?.storableSeed).toBe('Carrot');
+    const egg = judge('PurchaseShopItem', buyEgg('CommonEgg'), session(), live({ stacks: { 'egg:CommonEgg': 0 } }));
+    expect(egg.effects?.storableSeed).toBeUndefined();
+    expect(judge('PurchaseShopItem', buySeed('Lily')).effects).toBeUndefined();
+  });
+  it('MoveItem: a bought seed species goes bag → storage only; unbought refused', () => {
+    const s = session({ storableSeeds: new Set(['Carrot']) });
+    expect(judge('MoveItem', { from: 'inventory', to: 'SeedSilo', itemId: 'Carrot', quantity: 1 }, s).allow).toBe(true);
+    expect(judge('MoveItem', { from: 'inventory', to: 'SeedSilo', itemId: 'Carrot' }, s).allow).toBe(true);
+    expect(reasonOf(judge('MoveItem', { from: 'SeedSilo', to: 'inventory', itemId: 'Carrot' }, s))).toBe('item-protected');
+    expect(reasonOf(judge('MoveItem', { from: 'inventory', to: 'inventory', itemId: 'Carrot' }, s))).toBe('item-protected');
+    expect(reasonOf(judge('MoveItem', { from: 'inventory', to: 'SeedSilo', itemId: 'Beet' }, s))).toBe('item-protected');
   });
   it('SellPet / NamePet: owned pet allowed, unowned refused', () => {
     const s = session({ ownedPetIds: new Set(['pet-own']) });

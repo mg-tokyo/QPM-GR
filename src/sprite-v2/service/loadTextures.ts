@@ -1,5 +1,5 @@
 import type { SpriteState } from '../types';
-import { blobToImage, getAssetManifest, getBlob, isAtlas, joinPath, loadAtlasJsons, relPath } from '../manifest';
+import { assetUrl, blobToImage, getAssetManifest, getBlob, isAtlas, loadAtlasJsons, relPath } from '../manifest';
 import { buildAtlasTextures, buildItemsFromTextures } from '../atlas';
 import { clearVariantCache } from '../cache';
 import { clearSpriteDataUrlCache } from '../compat';
@@ -61,7 +61,7 @@ export async function prefetchAtlasData(base: string): Promise<PrefetchedAtlas |
     for (const [path, data] of legacyAtlasEntries) {
       const imgPath = relPath(path, data.meta.image);
       try {
-        const blob = await getBlob(joinPath(base, imgPath));
+        const blob = await getBlob(assetUrl(base, imgPath));
         blobs.set(imgPath, blob);
         fetched++;
         notifyWarmup({ done: fetched });
@@ -206,7 +206,7 @@ export async function loadTextures(
 
       let blob = usePrefetched?.blobs.get(imgPath);
       if (!blob) {
-        blob = await getBlob(joinPath(base, imgPath));
+        blob = await getBlob(assetUrl(base, imgPath));
       }
 
       const img = await blobToImage(blob);

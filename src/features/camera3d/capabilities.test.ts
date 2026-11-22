@@ -65,6 +65,29 @@ describe('capabilities', () => {
     expect(Array.isArray(resolveScene(empty.stage, empty.renderer, {}))).toBe(false);
   });
 
+  it('resolveScene finds the 2162 tile mesh in `Ground > Tiles` and checks its tiles (live 2026-11-22)', () => {
+    const tex = (w: number, h: number) => ({ label: 'tile/Grass_B', width: w, height: h, frame: { x: 0, y: 0 } });
+    const mesh = (tiles: unknown[]) => Object.assign(new Container(null), { tiles, built: null, discardBuild() { /* fake */ }, prepareDraw() { return null; } });
+    const sceneWith = (m: Container) => {
+      const ground = new Container('Ground', [new Container('TravelForest'), new Container('Tiles', [m])]);
+      const camera = new Container('Camera', [ground, new Container('World'), new Container('Weather')]);
+      const events = { mapPositionToPoint: () => undefined, rootBoundary: { hitTest: () => null } };
+      return { stage: new Container(null, [new Container('GameContent', [camera])]), renderer: { gl: { texStorage2D: () => undefined }, render: () => undefined, events } };
+    };
+    const good = mesh(Array.from({ length: 4 }, (_, i) => ({ texture: tex(256, 256), x: i * 256, y: 0, rotate: 0 })));
+    const ok = sceneWith(good);
+    const r = resolveScene(ok.stage, ok.renderer, {});
+    if (Array.isArray(r)) throw new Error(`unresolved: ${r.join()}`);
+    expect(r.tilemap).toBe(good);
+    expect(r.tileData.pointsBuf.length).toBe(4 * 14);
+    // Tiles whose texture lost its size fields are a drifted layout, not a resolved tilemap.
+    const drifted = sceneWith(mesh(Array.from({ length: 4 }, (_, i) => ({ texture: { label: 'tile/Grass_B', frame: { x: 0, y: 0 } }, x: i * 256, y: 0, rotate: 0 }))));
+    expect(resolveScene(drifted.stage, drifted.renderer, {})).toEqual(['tilemap-layout']);
+    // A `Tiles` wrapper with neither a tile mesh nor a points buffer is a missing tilemap.
+    const none = sceneWith(new Container(null));
+    expect(resolveScene(none.stage, none.renderer, {})).toEqual(['tilemap']);
+  });
+
   it('sceneNotBuilt: only scene layers missing means the game is still building its scene (re-probe); anything else does not', () => {
     expect(sceneNotBuilt(['camera'])).toBe(true);
     expect(sceneNotBuilt(['world', 'weather', 'tilemap'])).toBe(true);

@@ -45,6 +45,7 @@ export interface LockerConfig {
   // Harvest filters (Aries-style)
   harvestFilter: HarvestFilterSettings;               // global harvest filter
   cropOverrides: Record<string, CropOverride>;        // per-species filter overrides
+  gameLockSync: boolean;         // also set the game's own grow-slot padlock (GRD-1)
 }
 
 export interface GuardResult {

@@ -1,3 +1,4 @@
+import { storageIdOf } from '../../../store/bagRoom';
 import { isRecord } from '../../../utils/typeGuards';
 
 export type SelectKind = 'tool' | 'seed' | 'egg' | 'decor';
@@ -67,12 +68,6 @@ export interface FetchPlan {
   readonly storageId: string;
   readonly itemId: string;
   readonly itemType: string;
-}
-
-// Current builds name a storage by decorId; storageId / id are older (as gameState keys/selectors.ts:56-57).
-function storageIdOf(entry: Record<string, unknown>): string | null {
-  const id = entry.decorId ?? entry.storageId ?? entry.id;
-  return typeof id === 'string' && id.length > 0 ? id : null;
 }
 
 /** INP-5 D6: the first storage holding the target, its item chosen as in the bag; the item type decides the storage. */

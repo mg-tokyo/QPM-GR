@@ -18,8 +18,8 @@ export interface PinLookup {
 export interface PushPlan { add: PushTopic[]; remove: PushTopic[]; unchanged: number }
 
 // Topic subjects are wire identifiers (beta common/notifications/notification-topics.ts:44-60).
-const WEATHER_SUBJECT = 'QuinoaWeatherActive';
-const NIGHT_SUBJECT = 'QuinoaDayNightPhase';
+export const WEATHER_SUBJECT = 'QuinoaWeatherActive';
+export const NIGHT_SUBJECT = 'QuinoaDayNightPhase';
 // QPM catalog kind → the game's item-type member the shop topic names (8.2a `itemType`).
 const ITEM_TYPE_BY_KIND: Record<ShopCatalogKind, string> = { plant: 'Seed', egg: 'Egg', item: 'Tool', decor: 'Decor' };
 
@@ -67,6 +67,11 @@ export function mapPinsToTopics(
     else topics.set(topicKey(out), out);
   }
   return { topics: [...topics.values()], skipped };
+}
+
+/** The night stages the game can push (PD2); null when the rules did not resolve them. */
+export function nightStageIds(rules: PushRules): string[] | null {
+  return rules.listTopics.find((t) => t.subject === NIGHT_SUBJECT)?.ids ?? null;
 }
 
 export function mapNightStages(stages: readonly string[], rules: PushRules): { topics: PushTopic[]; skipped: PushSkipped[] } {

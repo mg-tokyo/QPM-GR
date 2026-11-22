@@ -60,21 +60,50 @@ export async function getJSON<T = any>(url: string): Promise<T> {
 // Game ≥1973 serves `manifest.<gpu-format>.json` (bc7/astc/…, picked from GPU caps) and 404s
 // the plain `manifest.json`; follow whichever one the game itself fetched. The devs' fallback is
 // rgba8: works on any GPU, same aliases (live 2082: 370/370), raw RGBA8 KTX2 pages.
-const FORMAT_MANIFEST_RE = /\/manifest\.[a-z0-9]+\.json(?:[?#]|$)/i;
-const FALLBACK_MANIFEST = 'manifest.rgba8.json';
+// Game ≥2162 content-addresses them: `/runtime-assets/manifest.<fmt>.<hash>.json`, each format's
+// URL published in `<meta name="magiccircle-asset-manifest-<fmt>">` (quinoaAssetResolver chunk).
+const FORMAT_MANIFEST_RE = /\/manifest\.[a-z0-9]+(?:\.[a-f0-9]{8,})?\.json(?:[?#]|$)/i;
+const RUNTIME_ASSETS_DIR = '/runtime-assets/';
+const FALLBACK_FORMAT = 'rgba8';
+const FALLBACK_MANIFEST = `manifest.${FALLBACK_FORMAT}.json`;
+const MANIFEST_META_PREFIX = 'magiccircle-asset-manifest-';
 const GAME_MANIFEST_WAIT_MS = 15000;
 const resolvedManifestUrls = new Map<string, string>();
 const pendingManifests = new Map<string, Promise<unknown>>();
 
+function originOf(base: string): string {
+  try {
+    return new URL(base, window.location.href).origin;
+  } catch {
+    return window.location.origin;
+  }
+}
+
+/** Manifest and atlas paths are origin-rooted (`/runtime-assets/…`, game ≥2162) or relative to the assets base. */
+export function assetUrl(base: string, path: string): string {
+  return absoluteUrl(path, base, originOf(base));
+}
+
 function findGameManifestUrl(base: string): string | null {
-  const prefix = joinPath(base, '');
+  const prefixes = [joinPath(base, ''), `${originOf(base)}${RUNTIME_ASSETS_DIR}`];
   try {
     for (const entry of pageWindow.performance?.getEntriesByType?.('resource') ?? []) {
       const url = entry.name;
-      if (typeof url === 'string' && url.startsWith(prefix) && FORMAT_MANIFEST_RE.test(url)) return url;
+      if (typeof url !== 'string' || !FORMAT_MANIFEST_RE.test(url)) continue;
+      if (prefixes.some((prefix) => url.startsWith(prefix))) return url;
     }
   } catch { /* resource timing unavailable */ }
   return null;
+}
+
+function metaManifestUrl(base: string, format: string): string | null {
+  try {
+    const meta = pageWindow.document?.querySelector?.(`meta[name="${MANIFEST_META_PREFIX}${format}"]`);
+    const content = meta?.getAttribute('content')?.trim();
+    return content ? assetUrl(base, content) : null;
+  } catch {
+    return null;
+  }
 }
 
 function waitForGameManifestUrl(base: string, ms: number): Promise<string | null> {
@@ -120,7 +149,7 @@ export function getAssetManifest<T = Manifest>(base: string): Promise<T> {
 
   const lookup = (async () => {
     const gameUrl = findGameManifestUrl(base) ?? await waitForGameManifestUrl(base, GAME_MANIFEST_WAIT_MS);
-    const url = gameUrl ?? joinPath(base, FALLBACK_MANIFEST);
+    const url = gameUrl ?? metaManifestUrl(base, FALLBACK_FORMAT) ?? joinPath(base, FALLBACK_MANIFEST);
     const manifest = await getJSON<T>(url);
     resolvedManifestUrls.set(base, url);
     return manifest;
@@ -210,6 +239,8 @@ export function extractAtlasJsons(manifest: Manifest): Set<string> {
 
   for (const bundle of manifest.bundles || []) {
     for (const asset of bundle.assets || []) {
+      // Game ≥2162 roots the sfx atlas and pet silhouettes beside the sprite atlases in /runtime-assets/.
+      if ((asset.alias ?? []).some((alias) => /^(?:audio|rive)\//.test(alias))) continue;
       for (const srcItem of asset.src || []) {
         const src = typeof srcItem === 'string' ? srcItem : (srcItem as any).src;
         if (typeof src !== 'string') continue;
@@ -240,7 +271,7 @@ export async function loadAtlasJsons(
     if (seen.has(path)) return;
     seen.add(path);
 
-    const json = await getJSON<AtlasData>(joinPath(base, path));
+    const json = await getJSON<AtlasData>(assetUrl(base, path));
     data[path] = json;
 
     // Handle related multi-packs (sprites split across multiple atlases)

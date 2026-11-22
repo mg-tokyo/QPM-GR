@@ -41,6 +41,7 @@ const DEFAULT_CONFIG: LockerConfig = {
   petSellGuard: false,
   harvestFilter: { ...DEFAULT_HARVEST_FILTER, weatherTags: [], weatherRecipes: [] },
   cropOverrides: {},
+  gameLockSync: false,
 };
 
 function toBoolean(value: unknown, fallback: boolean): boolean {
@@ -150,6 +151,7 @@ function sanitizeConfig(raw: unknown): LockerConfig {
     petSellGuard: toBoolean(raw.petSellGuard, DEFAULT_CONFIG.petSellGuard),
     harvestFilter: sanitizeHarvestFilter(raw.harvestFilter),
     cropOverrides: sanitizeCropOverrides(raw.cropOverrides),
+    gameLockSync: toBoolean(raw.gameLockSync, DEFAULT_CONFIG.gameLockSync),
   };
 }
 

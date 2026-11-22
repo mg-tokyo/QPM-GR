@@ -1,5 +1,5 @@
 import type { SpriteState } from '../types';
-import { blobToImage, getBlob, getJSON, isAtlas, joinPath, loadAtlasJsons, relPath, resolvedManifestFilename } from '../manifest';
+import { assetUrl, blobToImage, getBlob, getJSON, isAtlas, joinPath, loadAtlasJsons, relPath, resolvedManifestFilename } from '../manifest';
 import { buildAtlasTextures } from '../atlas';
 import { COMPRESSED_ATLAS_RE, KTX2_NATIVE_REQUIRED_VERSION, MAX_MISSING_SAMPLE } from './constants';
 import type { AtlasBootReport, CompressedAtlasEntry } from './types';
@@ -60,7 +60,7 @@ export async function tryLegacyVersionFallback(
 
       for (const [path, data] of usableEntries) {
         const imagePath = relPath(path, data.meta.image);
-        const blob = await getBlob(joinPath(fallbackBase, imagePath));
+        const blob = await getBlob(assetUrl(fallbackBase, imagePath));
         const img = await blobToImage(blob);
         const baseTex = ctors.Texture.from(img);
         buildAtlasTextures(data, baseTex, state.tex, state.atlasBases, ctors);

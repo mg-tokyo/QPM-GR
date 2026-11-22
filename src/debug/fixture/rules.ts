@@ -21,10 +21,12 @@ export type SessionState = {
   ownedSlots: ReadonlySet<string>;
   ownedPetIds: ReadonlySet<string>;
   ownedItemIds: ReadonlySet<string>;
+  storableSeeds: ReadonlySet<string>;            // seed species bought this run: bag → storage allowed (GRD-2 PD2)
 };
 
 export type JudgementEffects = {
   spend?: number;
+  storableSeed?: string;
   useSeed?: true;
   useEgg?: true;
   ownSlot?: LedgerSlot;
@@ -60,6 +62,7 @@ const PET_MOVE_TYPES: ReadonlySet<string> = new Set([
 
 // RemoveGardenObject indexes the tile array named by slotType; only dirt indexes match the ledger.
 const DIRT_SLOT_TYPE = 'Dirt';
+const INVENTORY = 'inventory';
 
 const ALLOW: Judgement = { allow: true };
 const refuse = (reason: string): Judgement => ({ allow: false, reason });
@@ -95,7 +98,7 @@ function judgePurchase(payload: Record<string, unknown>, s: SessionState, live: 
   const price = allowed.coinPrice * quantity;
   if (s.spent + price > s.spendCap) return refuse('spend-cap');
   if (live.coins - price < s.config.coinFloor) return refuse('coin-floor');
-  return { allow: true, effects: { spend: price } };
+  return { allow: true, effects: kind === 'seed' ? { spend: price, storableSeed: id } : { spend: price } };
 }
 
 function judgePlace(kind: 'seed' | 'egg', payload: Record<string, unknown>, s: SessionState, live: LiveView): Judgement {
@@ -149,11 +152,17 @@ export function judgeSend(type: string, payload: Record<string, unknown>, s: Ses
     }
     case 'RemoveGardenObject':
       return payload.slotType === DIRT_SLOT_TYPE && ownedSlotOf(payload, s) ? ALLOW : refuse('slot-protected');
+    // No tile type on the wire; `slot` is the dirt tile index, the ledger's numbering (GRD-1 spec §2a).
+    case 'SetGrowSlotLock':
+      return ownedSlotOf(payload, s) ? ALLOW : refuse('slot-protected');
     case 'FeedPet':
       return judgeFeed(payload, s, live);
     case 'MoveItem': {
       const itemId = str(payload.itemId);
       if (!itemId) return refuse('bad-payload');
+      // Stacked seeds move by species id (bagRoom.ts inventoryItemId), never a crop UUID.
+      const to = str(payload.to);
+      if (payload.from === INVENTORY && to && to !== INVENTORY && s.storableSeeds.has(itemId)) return ALLOW;
       const ok = s.ownedItemIds.has(itemId) || s.ownedPetIds.has(itemId) || live.isPetItem(itemId);
       return ok ? ALLOW : refuse('item-protected');
     }

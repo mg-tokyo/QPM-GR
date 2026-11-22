@@ -1,5 +1,5 @@
 import { getRuntimeWindow } from '../detector';
-import { joinPath } from '../manifest';
+import { assetUrl } from '../manifest';
 import type { SpriteBridge } from './types';
 
 export function getSpriteBridge(): SpriteBridge | null {
@@ -53,7 +53,7 @@ export async function tryLoadAtlasViaPixiAssets(base: string, atlasPath: string,
     new Set(
       [atlasPath, imagePath]
         .filter((value): value is string => Boolean(value))
-        .flatMap((value) => [value, joinPath(base, value)])
+        .flatMap((value) => [value, assetUrl(base, value)])
     )
   );
   for (const P of pixiRoots) {

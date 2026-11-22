@@ -137,6 +137,15 @@ describe('fixture session guard', () => {
     expect(s.status()).toMatchObject({ open: true, spent: 30 });
   });
 
+  it('a bought seed species may then go bag → storage, never back out', () => {
+    createFixtureSession(h.deps).begin(input());
+    const put = { from: 'inventory', to: 'SeedSilo', itemId: 'Carrot', quantity: 1 };
+    expect(send(h, 'MoveItem', put)).toEqual({ allow: false, reason: 'item-protected' });
+    send(h, 'PurchaseShopItem', { shop: 'seed', item: { itemType: 'Seed', species: 'Carrot' }, quantity: 2 });
+    expect(send(h, 'MoveItem', put)).toEqual({ allow: true });
+    expect(send(h, 'MoveItem', { from: 'SeedSilo', to: 'inventory', itemId: 'Carrot' })).toEqual({ allow: false, reason: 'item-protected' });
+  });
+
   it('refused send recorded with origin and reason', () => {
     const s = createFixtureSession(h.deps);
     s.begin(input());

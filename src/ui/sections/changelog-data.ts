@@ -2,6 +2,16 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: "3.3.67",
+    date: "2026-11-22",
+    notes: [
+      "Added Auto-store in Items: new seeds, decor and tools go straight into the storage that already holds them, with a choice of storages and a Keep in bag list for items you want on hand",
+      "Added an option in the Locker to also set the game's own crop lock, so the crops it protects can't be harvested or removed even outside QPM",
+      "Fixed QPM sprites, icons and sounds failing to load after the latest game update",
+      "Fixed the 3D camera being unavailable after the latest game update",
+    ],
+  },
+  {
     version: "3.3.66",
     date: "2026-11-19",
     notes: [

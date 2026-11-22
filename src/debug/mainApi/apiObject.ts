@@ -7,6 +7,8 @@ import { multiStorageDebugApi } from './multiStorageDebug';
 import { multiShopDebugApi } from './multiShopDebug';
 import { storageMoveDebugApi } from './storageMoveDebug';
 import { pushRulesDebugApi } from './pushRulesDebug';
+import { gameLockDebugApi } from './gameLockDebug';
+import { autoStoreDebugApi } from './autoStoreDebug';
 
 // Console-facing debug surface shared as `QPM` / `QPM_DEBUG_API` when debug
 // globals are enabled. Late-bound entries (stats, catalogs, jotai/atoms
@@ -21,6 +23,8 @@ export const QPM_DEBUG_API = {
   ...multiShopDebugApi,
   ...storageMoveDebugApi,
   ...pushRulesDebugApi,
+  ...gameLockDebugApi,
+  ...autoStoreDebugApi,
 };
 
 export const QPM_ACTIVITY_LOG_API = activityLogApi;

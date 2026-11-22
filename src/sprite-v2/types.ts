@@ -205,6 +205,7 @@ export interface AtlasData {
 
 export interface ManifestAsset {
   name?: string;
+  alias?: string[];
   src?: (string | { src: string })[];
 }
 

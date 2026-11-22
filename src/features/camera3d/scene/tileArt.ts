@@ -72,8 +72,9 @@ export function scanTiles(td: TileDataLike, prev: TileScan | null, now = perform
   const sky = new Set(SKY_KEYS), stand = new Set([...STAND_KEYS, ...Object.values(FENCE_KEYS)]);
   // Sprite textures not loaded yet: len -1 keeps this scan from being reused, so the next call scans again.
   const scan: TileScan = { pb, len: byFrame.size ? pb.length : -1, at: now, sky: [], standing: [], fence: new Map(), keyAt: new Map(), missing: [...sky, ...stand].filter((k) => !known.has(k)) };
+  const labels = td.labels;
   for (let o = 0; o < pb.length; o += STRIDE) {
-    const key = byFrame.get(`${pb[o]!},${pb[o + 1]!}`);
+    const key = labels?.[o / STRIDE] ?? byFrame.get(`${pb[o]!},${pb[o + 1]!}`);
     if (!key) continue;
     if (sky.has(key)) scan.sky.push(o);
     else if (stand.has(key)) {
@@ -94,17 +95,22 @@ export function setTilemapShown(ov: Overrides, tilemap: Node3, shown: boolean): 
   ov.rawSet('visible', tilemap, shown);
 }
 
-/** Zeroes rect alphas for one render; rects_count = 0 makes the tilemap rebuild once Ground re-instructs (setTilemapShown). */
+/** Zeroes rect alphas for one render; rects_count = 0 makes the tilemap rebuild once Ground re-instructs (setTilemapShown).
+ *  A tile mesh (game 2162, scene/tileMesh.ts) applies them in sync(). */
 export function hideRects(td: TileDataLike, offsets: readonly number[]): Float32Array {
   const saved = new Float32Array(offsets.length);
-  for (let i = 0; i < offsets.length; i++) { const o = offsets[i]! + ALPHA; saved[i] = td.pointsBuf[o]!; td.pointsBuf[o] = 0; }
+  const pb = td.pointsBuf;
+  for (let i = 0; i < offsets.length; i++) { const o = offsets[i]! + ALPHA; saved[i] = pb[o]!; pb[o] = 0; }
   td.rects_count = 0;
+  td.sync?.();
   return saved;
 }
 
 export function restoreRects(td: TileDataLike, offsets: readonly number[], saved: Float32Array): void {
-  for (let i = 0; i < offsets.length; i++) td.pointsBuf[offsets[i]! + ALPHA] = saved[i]!;
+  const pb = td.pointsBuf;
+  for (let i = 0; i < offsets.length; i++) pb[offsets[i]! + ALPHA] = saved[i]!;
   td.rects_count = 0;
+  td.sync?.();
 }
 
 /** A sub-texture of a game atlas texture (same source), via the sprite system's texture map. */

@@ -183,6 +183,7 @@ export const QPM_STORAGE_KEYS = [
 
   // Action Guard (Locker)
   'qpm.locker.config.v1',
+  'qpm.locker.gameLocks.v1',
 
   // Garden QOL (insta-harvest, aries hold)
   'qpm.gardenQol.config.v1',
@@ -255,6 +256,8 @@ export const QPM_STORAGE_KEYS = [
   'qpm.restock.tracked',
   'qpm.restock.ui.v1',
   'qpm.restock.phonePush.made.v1',
+  'qpm.restock.phonePush.prefs.v1',
+  'qpm.restock.phonePush.last.v1',
 
   // Shop registry (runtime-discovered shop ids + observed shop→weather)
   'qpm.shopRegistry.discovered.v1',
@@ -372,6 +375,9 @@ export const QPM_STORAGE_KEYS = [
   'qpm.multiShop.enabled.v1',
   'qpm.multiShop.pick.v1',
   'qpm.multiShop.layout.v1',
+
+  // Auto-store (GRD-2: on/off, per-storage switches, keep-in-bag list)
+  'qpm.autoStore.v1',
 
   // 3D camera
   'qpm.camera3d.enabled.v1',

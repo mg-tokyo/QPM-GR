@@ -3,7 +3,7 @@ import type { WalkedSlot } from '../slotWalk';
 import { createMutationGainDiffer } from './diff';
 
 const s = (over: Partial<WalkedSlot> = {}): WalkedSlot => ({
-  tileKey: 'g:5', slotId: 0, startTime: 1000, species: 'Carrot', mutations: [], size: 50, ...over,
+  tileKey: 'g:5', slotId: 0, startTime: 1000, species: 'Carrot', baseSpecies: 'Carrot', mutations: [], size: 50, locked: false, ...over,
 });
 
 describe('createMutationGainDiffer', () => {

@@ -243,6 +243,10 @@ export function createLinkedRowCard(def: LinkedRow, onChange: () => void, cleanu
     }));
     shell.controls.append(toggle.root);
   }
+  if (def.action) {
+    shell.controls.append(createButton(t(def.action.labelKey), { variant: 'tonal', size: 'sm', onClick: def.action.run }));
+  }
+  if (def.onChange) cleanups.push(def.onChange(paint));
   shell.controls.append(createButton(t('feature.alertCentre.open'), { variant: 'ghost', size: 'sm', onClick: def.open }));
   const syncSize = def.cardSize ? appendSizeSlider(shell, def.id, def.cardSize) : null;
   const syncDesktop = def.desktop ? appendDesktopTick(shell, def.id, name, onChange) : null;

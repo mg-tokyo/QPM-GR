@@ -6,6 +6,7 @@ import { windowLog } from '../core/modalWindow';
 
 export function createProtectionSection(): { element: HTMLElement; cleanup: () => void } {
   const cleanups: Array<() => void> = [];
+  let disposed = false;
 
   const container = document.createElement('div');
   container.style.cssText = 'display:flex;flex-direction:column;gap:16px;';
@@ -17,7 +18,10 @@ export function createProtectionSection(): { element: HTMLElement; cleanup: () =
   (async () => {
     try {
       const { createLockerSection } = await import('../locker/lockerSection');
-      locksContent.appendChild(createLockerSection());
+      if (disposed) return;
+      const locker = createLockerSection();
+      cleanups.push(locker.cleanup);
+      locksContent.appendChild(locker.element);
     } catch (err) {
       windowLog.warn('QPM-UI-002', { what: 'protection:loadLocker' }, err);
       locksContent.textContent = `${t('common.loadError')}`;
@@ -26,6 +30,6 @@ export function createProtectionSection(): { element: HTMLElement; cleanup: () =
 
   return {
     element: container,
-    cleanup: () => { cleanups.forEach(fn => fn()); cleanups.length = 0; },
+    cleanup: () => { disposed = true; cleanups.forEach(fn => fn()); cleanups.length = 0; },
   };
 }

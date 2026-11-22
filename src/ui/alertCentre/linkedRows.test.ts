@@ -41,6 +41,23 @@ vi.mock('../forecastWidget', () => ({
   openForecastWidget: () => {},
 }));
 
+let phoneSummary = 'feature.phonePush.neverSynced';
+const phoneSync = vi.fn(() => Promise.resolve());
+vi.mock('../shop/phonePushFlow', () => ({
+  phonePushSummary: () => phoneSummary,
+  startPhonePushSync: () => phoneSync(),
+  getPhonePushPhase: () => 'idle',
+  onPhonePushPhase: () => () => {},
+  phonePushErrorText: () => '',
+}));
+const phoneListeners: Array<() => void> = [];
+vi.mock('../../features/shop/phonePushPrefs', () => ({
+  onPhonePushChange: (cb: () => void) => { phoneListeners.push(cb); return () => {}; },
+  getLastSync: () => null,
+  getNightStages: () => [],
+  setNightStage: () => {},
+}));
+
 const restockSize = { get: vi.fn(() => 1.1), preview: vi.fn(), set: vi.fn() };
 vi.mock('../shop/restockAlerts/cardSize', () => ({
   PIN_ROW_ID: 'linked.restock',
@@ -60,7 +77,7 @@ function row(id: string): LinkedRow {
 // The centre resolves linked rows through the same resolvers as hub rows.
 const asDef = (r: LinkedRow): AlertRowDef => ({ ...r, defaultSound: 'none' });
 
-const UI_KEYS = ['sprite/ui/SeedsRestocked', 'sprite/ui/PetIconColor', 'sprite/ui/InventoryBag', 'sprite/ui/WeatherStationIcon', 'sprite/ui/SunnyIcon', 'sprite/weather/Rain'];
+const UI_KEYS = ['sprite/ui/SeedsRestocked', 'sprite/ui/PetIconColor', 'sprite/ui/InventoryBag', 'sprite/ui/WeatherStationIcon', 'sprite/ui/SunnyIcon', 'sprite/weather/Rain', 'sprite/ui/NotifierBellOn'];
 
 beforeEach(() => {
   spritesReady = true;
@@ -147,6 +164,25 @@ describe('linked rows declare icon, summary and accent (ALR-17 PD1)', () => {
     expect(resolveRowIcon(r)).toBe('data:sprite/weather/Rain');
     expect(resolveRowSummary(r)).toBe('feature.alertCentre.linked.forecastSummary {"weather":"Rain"}');
     expect(resolveRowAccent(r)).toBe('var(--qpm-info)');
+  });
+
+  it('phone push: game bell, last-sync summary, Sync runs the flow, repaints on change (ALR-8.3)', () => {
+    const def = row('linked.phonePush');
+    const r = asDef(def);
+    expect(def.group).toBe('shops');
+    expect(resolveRowIcon(r)).toBe('data:sprite/ui/NotifierBellOn');
+    expect(resolveRowAccent(r)).toBe('var(--qpm-info)');
+    expect(resolveRowSummary(r)).toBe('feature.phonePush.neverSynced');
+    phoneSummary = 'feature.phonePush.summaryDone';
+    expect(resolveRowSummary(r)).toBe('feature.phonePush.summaryDone');
+    expect(def.action?.labelKey).toBe('feature.phonePush.cardSync');
+    def.action?.run();
+    expect(phoneSync).toHaveBeenCalledTimes(1);
+    const repaint = vi.fn();
+    def.onChange?.(repaint);
+    phoneListeners.at(-1)?.();
+    expect(repaint).toHaveBeenCalledTimes(1);
+    phoneSummary = 'feature.phonePush.neverSynced';
   });
 
   it('no icon before the sprite system is ready; pins are not resolved then', () => {

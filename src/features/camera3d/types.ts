@@ -120,8 +120,17 @@ export interface PixiClasses {
   MeshGeometry: Ctor<GeometryLike> | null;
 }
 
-/** pointsBuf: a plain array live (1419), 14 floats per rect (scene/tileArt.ts RECT). */
-export interface TileDataLike { pointsBuf: number[] | Float32Array; rects_count: number }
+/** pointsBuf: 14 floats per rect (scene/tileArt.ts RECT); the tilemap's own plain array live (1419). Game 2162's tile
+ * mesh has no buffer: scene/tileMesh.ts derives one and adds labels (each rect's atlas key), sync and release. */
+export interface TileDataLike {
+  pointsBuf: number[] | Float32Array;
+  rects_count: number;
+  readonly labels?: readonly (string | null)[];
+  /** Shows the tiles whose rect alpha is > 0 (hideRects/restoreRects call it after writing alphas). */
+  sync?(): void;
+  /** Frees what sync() kept between bakes. */
+  release?(): void;
+}
 /** A game-layout check: 'unknown' when there is too little to tell (it never blocks). */
 export type DriftVerdict = 'ok' | 'drift' | 'unknown';
 export interface SceneRefs {

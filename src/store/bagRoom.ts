@@ -13,7 +13,7 @@ export interface BagItemRef {
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 // beta utils/inventory.ts:383-402 `getInventoryItemId`: stacks by kind id, unique items by instance id.
-function inventoryItemId(item: Record<string, unknown>): unknown {
+export function inventoryItemId(item: Record<string, unknown>): unknown {
   if ('id' in item) return item.id;
   switch (item.itemType) {
     case 'Seed': return item.species;
@@ -24,9 +24,15 @@ function inventoryItemId(item: Record<string, unknown>): unknown {
   }
 }
 
-const refKey = (itemType: unknown, id: unknown): string => `${String(itemType)}:${String(id)}`;
+export const refKey = (itemType: unknown, id: unknown): string => `${String(itemType)}:${String(id)}`;
 
-function ringKeys(inventory: Record<string, unknown>): Set<string> {
+// Current builds name a storage by decorId; storageId / id are older (as gameState keys/selectors.ts:56-57).
+export function storageIdOf(entry: Record<string, unknown>): string | null {
+  const id = entry.decorId ?? entry.storageId ?? entry.id;
+  return typeof id === 'string' && id.length > 0 ? id : null;
+}
+
+export function ringKeys(inventory: Record<string, unknown>): Set<string> {
   return new Set(listOf(inventory.toolRing).flatMap((pin) => (isRecord(pin) ? [refKey(pin.itemType, pin.id)] : [])));
 }
 

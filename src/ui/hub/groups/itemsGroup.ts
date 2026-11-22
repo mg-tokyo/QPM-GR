@@ -1,9 +1,12 @@
 // src/ui/hubWindow/groups/itemsGroup.ts
 
 import type { HubGroupDef, ExpandableCardConfig, LauncherCardConfig } from '../cards/types';
-import { toggleWindow, windowLog } from '../../core/modalWindow';
+import {
+  closeWindow, destroyWindow, isWindowOpen, openWindow, registerWindowCleanup, toggleWindow, windowLog,
+} from '../../core/modalWindow';
 import { waitForCatalogs } from '../../../catalogs/gameCatalogs';
 import { t } from '../../../i18n';
+import { createSpinner } from '../../components';
 import {
   startProtectionStatus,
   startCropCalculatorStatus,
@@ -113,10 +116,60 @@ export function getItemsGroup(): HubGroupDef {
       toggleWindow('utility-feature-protection', '🛡️ Protection', (root) => {
         root.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;padding:12px;';
         import('../../sections/protectionSection').then(({ createProtectionSection }) => {
-          const { element } = createProtectionSection();
+          const { element, cleanup } = createProtectionSection();
           root.appendChild(element);
+          registerWindowCleanup('utility-feature-protection', cleanup);
         }).catch(e => windowLog.warn('QPM-UI-002', { what: 'lazy:protect' }, e));
       }, '580px', '78vh');
+    },
+  };
+
+  const autoStoreCard: ExpandableCardConfig = {
+    key: 'auto-store',
+    label: t('hub.items.autoStore.label'),
+    description: t('hub.items.autoStore.description'),
+    icon: { kind: 'sprite', value: t('hub.items.autoStore.label').charAt(0), spriteKey: 'sprite/ui/StorageButton' },
+    labelColor: 'var(--qpm-positive)',
+    tier: 'expandable',
+    renderSummary: (el) => {
+      el.style.cssText = 'font-size:12px;color:var(--qpm-text-muted);margin-top:2px;';
+      el.textContent = t('hub.items.autoStore.summary');
+    },
+    renderExpanded: (container) => {
+      const spinner = createSpinner(t('common.loading'));
+      container.appendChild(spinner);
+
+      let cleanup: (() => void) | undefined;
+      let disposed = false;
+      (async () => {
+        try {
+          await awaitCatalogs();
+          const { createAutoStoreSection } = await import('../../autoStore/autoStoreSection');
+          if (disposed) return;
+          const result = createAutoStoreSection();
+          spinner.remove();
+          container.appendChild(result.element);
+          cleanup = result.cleanup;
+        } catch (err) {
+          windowLog.warn('QPM-UI-002', { what: 'lazy:autoStore' }, err);
+          spinner.textContent = t('common.loadError');
+        }
+      })();
+      return () => { disposed = true; if (cleanup) cleanup(); };
+    },
+    detachWindowId: 'hub-auto-store',
+    // closeWindow only hides and runs the cleanup, so reopening rebuilds the card (as eggReadyWindow.ts:33-40).
+    onDetach: () => {
+      if (isWindowOpen('hub-auto-store')) { closeWindow('hub-auto-store'); return; }
+      destroyWindow('hub-auto-store');
+      openWindow('hub-auto-store', t('hub.items.autoStore.label'), (root) => {
+        root.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;';
+        import('../../autoStore/autoStoreSection').then(({ createAutoStoreSection }) => {
+          const { element, cleanup } = createAutoStoreSection();
+          root.appendChild(element);
+          registerWindowCleanup('hub-auto-store', cleanup);
+        }).catch(e => windowLog.warn('QPM-UI-002', { what: 'lazy:autoStore' }, e));
+      }, '420px', '60vh');
     },
   };
 
@@ -235,6 +288,6 @@ export function getItemsGroup(): HubGroupDef {
         { spriteKey: 'sprite/ui/MoneyBag', offsetX: 12, offsetY: 2, scale: 0.85 },
       ],
     },
-    cards: [favoritesCard, protectionCard, petTeamsCard, calculatorCard, valueDisplayCard],
+    cards: [favoritesCard, protectionCard, autoStoreCard, petTeamsCard, calculatorCard, valueDisplayCard],
   };
 }

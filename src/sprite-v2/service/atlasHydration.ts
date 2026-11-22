@@ -1,6 +1,6 @@
 import type { SpriteState } from '../types';
 import { getRuntimeWindow } from '../detector';
-import { getBlob, joinPath, relPath } from '../manifest';
+import { assetUrl, getBlob, relPath } from '../manifest';
 import { rememberBaseTex } from '../utils';
 import { buildAtlasTextures } from '../atlas';
 import type { Ktx2DecoderPool } from '../ktx2';
@@ -283,7 +283,7 @@ function rgbaToCanvas(width: number, height: number, rgba: Uint8ClampedArray): H
 }
 
 async function decodeAtlasImage(base: string, imagePath: string, decoder: Ktx2DecoderPool): Promise<HTMLCanvasElement> {
-  const blob = await getBlob(joinPath(base, imagePath));
+  const blob = await getBlob(assetUrl(base, imagePath));
   const decoded = await decoder.decode(await blob.arrayBuffer(), imagePath);
   return rgbaToCanvas(decoded.width, decoded.height, decoded.rgba);
 }

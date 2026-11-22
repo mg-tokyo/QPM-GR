@@ -32,7 +32,9 @@ const GUARD_NAME = 'fixture';
 // A HatchEgg the server rejects must not make a later, unrelated pet fixture-owned.
 const HATCH_WINDOW_MS = 15_000;
 
-type RunState = SessionState & { ownedSlots: Set<string>; ownedPetIds: Set<string>; ownedItemIds: Set<string> };
+type RunState = SessionState & {
+  ownedSlots: Set<string>; ownedPetIds: Set<string>; ownedItemIds: Set<string>; storableSeeds: Set<string>;
+};
 type Run = {
   state: RunState;
   learned: Learned;
@@ -125,6 +127,7 @@ export function createFixtureSession(deps: FixtureSessionDeps) {
     if (!j.allow || !j.effects) return verdict;
     const e = j.effects;
     if (e.spend) r.state.spent += e.spend;
+    if (e.storableSeed) r.state.storableSeeds.add(e.storableSeed);
     if (e.useSeed) r.state.used.seeds += 1;
     if (e.useEgg) r.state.used.eggs += 1;
     if (e.ownSlot) { r.state.ownedSlots.add(e.ownSlot.slot); r.learned.slots.push(e.ownSlot); }
@@ -149,6 +152,7 @@ export function createFixtureSession(deps: FixtureSessionDeps) {
         runId: input.runId, config: input.config, spendCap: input.budget.spendCap, spent: 0, used: { seeds: 0, eggs: 0 },
         occupiedAtBegin: new Set(before.garden.map((g) => g.slot).filter((s) => !keptSlots.has(s))),
         ownedSlots: keptSlots, ownedPetIds: new Set(input.ledger.petIds), ownedItemIds: new Set(input.ledger.itemIds),
+        storableSeeds: new Set(),
       },
       learned: { slots: [], petIds: [], itemIds: [] },
       events: [], backgroundSeen: new Set(), knownPets: new Set(before.pets.map((p) => p.id)),
