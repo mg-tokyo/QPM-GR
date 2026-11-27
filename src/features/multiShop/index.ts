@@ -4,7 +4,8 @@ export {
   type EnsureResult, type ShopBuild, type ShopSkipReason,
 } from './quietBuild';
 export {
-  closeShops, describeShopPanels, disposeShops, inspectShops, isShopsOpen, openShops, raiseShopPanel, resetShopLayout, toggleShops,
+  closeShops, describeShopPanels, disposeShops, getOpenShopViews, inspectShops, isShopsOpen, onShopPanelsChange, openShops, raiseShopPanel,
+  resetShopLayout, toggleShops,
 } from './session';
 export { resetShopLayoutFromKey, setShopsEnabled, startMultiShop, stopMultiShop, toggleShopsFromKey } from './control';
 export type { ShopOpenResult } from './probe';

@@ -7,6 +7,8 @@ import { getPlantCatalog, getMutationCatalog, getPetCatalog } from '../../catalo
 import { getCropSizeIndicatorConfig, setCropSizeIndicatorConfig } from '../../features/standalone/tooltipInjection';
 import { t } from '../../i18n';
 import { COLOR_PRODUCE, COLOR_PETS, COLOR_TIPS } from './constants';
+import { createJournalFilterRow, filterJournalEntries } from './filters';
+import { createNewForJournalCard } from './newForJournalCard';
 import { injectJournalStyles } from './styles';
 import { renderProduceTab } from './tabProduce';
 import { renderPetsTab } from './tabPets';
@@ -129,8 +131,9 @@ export function createJournalCheckerSection(): HTMLElement {
       updateDisplay();
     },
   });
-  missingToggle.root.style.marginBottom = '8px';
-  root.appendChild(missingToggle.root);
+  const filterRow = createJournalFilterRow(missingToggle.root, () => { void updateDisplay(); });
+  cleanups.push(() => filterRow.destroy());
+  root.appendChild(filterRow.root);
 
   const helperCard = document.createElement('div');
   helperCard.style.cssText =
@@ -177,6 +180,12 @@ export function createJournalCheckerSection(): HTMLElement {
   badgeStyleRow.appendChild(badgeStyleToggle.root);
   helperCard.appendChild(badgeStyleRow);
   root.appendChild(helperCard);
+
+  const newCard = createNewForJournalCard(() => {
+    void import('../../features/journal/checker').then((m) => { m.refreshJournalCache(); return updateDisplay(); });
+  });
+  cleanups.push(() => newCard.destroy());
+  root.appendChild(newCard.root);
 
   const resultsContainer = document.createElement('div');
   resultsContainer.style.cssText =
@@ -235,10 +244,17 @@ export function createJournalCheckerSection(): HTMLElement {
     resultsContainer.innerHTML = '';
 
     const activeTab = tabBar.getActive();
-    if (activeTab === 'produce') {
-      renderProduceTab(summary.produce, showMissingOnly, resultsContainer);
-    } else if (activeTab === 'pets') {
-      renderPetsTab(summary.pets, showMissingOnly, resultsContainer);
+    const listTab = activeTab === 'produce' || activeTab === 'pets' ? activeTab : null;
+    filterRow.setFiltersVisible(listTab !== null);
+    if (listTab) {
+      const entries = summary[listTab];
+      filterRow.setVariants([...new Set(entries.flatMap((e) => e.variants.map((v) => v.variant)))]);
+      const filters = filterRow.getState();
+      const shown = filterJournalEntries(entries, filters, listTab);
+      (listTab === 'produce' ? renderProduceTab : renderPetsTab)(shown, showMissingOnly, resultsContainer);
+      if (resultsContainer.childElementCount === 0 && (filters.query.trim() || filters.variant)) {
+        resultsContainer.appendChild(createEmptyState(t('feature.journal.noFilterMatches')));
+      }
     } else if (activeTab === 'recommendations') {
       await renderRecommendationsTab(resultsContainer);
     }

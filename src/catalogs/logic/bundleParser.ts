@@ -46,7 +46,16 @@ const seenCandidateUrls = new Set<string>();
 // Real game chunks under the size floor (build 2016: 14 of 469–988 bytes) are a
 // definite answer, not a failure: fetched once, never re-armed.
 const tinyUrls = new Set<string>();
+// 404/410 on a content-addressed chunk is definite (game 2179's CDN hands `fetch` a stale index
+// whose references 404): fetched once, never counted as a REL-7 transient failure or re-armed.
+const missingUrls = new Set<string>();
 const fetchStats = { attempted: 0, failed: 0, tooSmall: 0 };
+
+/** Resource entry whose response failed (Chrome reports `responseStatus`; elsewhere unknown → false). */
+export function isFailedResourceEntry(entry: PerformanceEntry): boolean {
+  const status = (entry as PerformanceResourceTiming).responseStatus;
+  return typeof status === 'number' && status >= 400;
+}
 
 export type BundleMarker = string | RegExp;
 
@@ -70,7 +79,7 @@ const isGivenUp = (url: string): boolean => (bundleFetchFailures.get(url) ?? 0) 
 
 /** Triage counters for QPM-CATALOG-003 context and dayStageDrift(). */
 export function getBundleFetchStats(): {
-  candidates: number; cached: number; attempted: number; failed: number; tooSmall: number;
+  candidates: number; cached: number; attempted: number; failed: number; tooSmall: number; missing: number;
   failedUrls: string[]; givenUpUrls: string[];
 } {
   const failing = Array.from(bundleFetchFailures.keys());
@@ -80,6 +89,7 @@ export function getBundleFetchStats(): {
     attempted: fetchStats.attempted,
     failed: fetchStats.failed,
     tooSmall: fetchStats.tooSmall,
+    missing: missingUrls.size,
     failedUrls: failing.map(urlBasename),
     givenUpUrls: failing.filter(isGivenUp).map(urlBasename),
   };
@@ -133,7 +143,8 @@ export function clearBundleTextCache(): void {
 // the chunk carrying a given data blueprint on nearly every build, so name
 // patterns alone cannot find it — BUNDLE_PATTERNS now only provides fetch
 // PRIORITY (main/index first), with every other loaded chunk as fallback.
-const GENERIC_ASSET_CHUNK_RE = /\/version\/[^/]+\/assets\/[^/]+\.js(\?|$)/;
+// Game ≥2179 serves most chunks from `/runtime-assets/assets/` (220 of 259 live).
+const GENERIC_ASSET_CHUNK_RE = /\/(?:version\/[^/]+|runtime-assets)\/assets\/[^/]+\.js(\?|$)/;
 
 // Default buffer is 250 entries; the game loads hundreds of sprites/audio, so a
 // chunk that loads late drops out of getEntriesByType and is never a candidate.
@@ -184,7 +195,7 @@ function findBundleCandidateUrls(): string[] {
         const name = (entry as PerformanceResourceTiming)?.name
           ? String((entry as PerformanceResourceTiming).name)
           : '';
-        if (pattern.test(name)) addUrl(name);
+        if (pattern.test(name) && !isFailedResourceEntry(entry)) addUrl(name);
       }
     } catch {
       // Ignore.
@@ -218,6 +229,11 @@ async function fetchBundleTextOnce(url: string): Promise<string | null> {
     fetchStats.attempted += 1;
     try {
       const res = await fetchFn(url, { credentials: 'include' });
+      if (res.status === 404 || res.status === 410) {
+        missingUrls.add(url);
+        log.debug('bundle: chunk missing', { status: res.status, url });
+        return null;
+      }
       if (!res.ok) {
         fetchStats.failed += 1;
         log.debug('bundle: fetch failed', { status: res.status, url });
@@ -237,7 +253,7 @@ async function fetchBundleTextOnce(url: string): Promise<string | null> {
       return null;
     }
   })().then((text) => {
-    if (!text && !tinyUrls.has(url)) bundleFetchFailures.set(url, (bundleFetchFailures.get(url) ?? 0) + 1);
+    if (!text && !tinyUrls.has(url) && !missingUrls.has(url)) bundleFetchFailures.set(url, (bundleFetchFailures.get(url) ?? 0) + 1);
     return text;
   }).finally(() => {
     bundleFetchInFlightByUrl.delete(url);
@@ -276,9 +292,9 @@ async function iterateBundleHits(
 
   for (const url of urls) {
     if (bundleTextCache.has(url) || missed.has(url)) continue;
-    if (tinyUrls.has(url) || isGivenUp(url)) continue;
+    if (tinyUrls.has(url) || missingUrls.has(url) || isGivenUp(url)) continue;
     const text = await fetchBundleTextOnce(url);
-    if (!text && tinyUrls.has(url)) {
+    if (!text && (tinyUrls.has(url) || missingUrls.has(url))) {
       missed.add(url);
       continue;
     }
@@ -326,7 +342,7 @@ export async function fetchBundleChunkText(url: string): Promise<string | null> 
   if (!GENERIC_ASSET_CHUNK_RE.test(url)) return null;
   const cached = bundleTextCache.get(url);
   if (cached) return cached;
-  if (tinyUrls.has(url) || isGivenUp(url)) return null;
+  if (tinyUrls.has(url) || missingUrls.has(url) || isGivenUp(url)) return null;
   return fetchBundleTextOnce(url);
 }
 
@@ -362,7 +378,7 @@ export function onNewBundleChunk(cb: () => void): () => void {
           const name = e.name;
           // Only the game's own asset chunks — analytics, Discord SDK and
           // extension scripts are `.js` resources too and never carry a catalog.
-          if (!GENERIC_ASSET_CHUNK_RE.test(name) || knownChunkUrls.has(name)) continue;
+          if (!GENERIC_ASSET_CHUNK_RE.test(name) || knownChunkUrls.has(name) || isFailedResourceEntry(e)) continue;
           knownChunkUrls.add(name);
           fresh = true;
         }

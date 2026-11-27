@@ -173,6 +173,24 @@ export function getItemsGroup(): HubGroupDef {
     },
   };
 
+  const seedDisposalCard: LauncherCardConfig = {
+    key: 'seed-disposal',
+    label: t('hub.items.seedDisposal.label'),
+    description: t('hub.items.seedDisposal.description'),
+    icon: { kind: 'sprite', value: t('hub.items.seedDisposal.label').charAt(0), spriteKey: 'sprite/ui/SeedIcon' },
+    labelColor: 'var(--qpm-danger)',
+    tier: 'launcher',
+    renderSummary: (el) => {
+      el.style.cssText = 'font-size:12px;color:var(--qpm-text-muted);margin-top:2px;';
+      el.textContent = t('hub.items.seedDisposal.summary');
+    },
+    onOpen: () => {
+      import('../../seedDisposal/seedDisposalWindow').then(({ toggleSeedDisposalWindow }) => {
+        toggleSeedDisposalWindow();
+      }).catch(e => windowLog.warn('QPM-UI-002', { what: 'lazy:seedDisposal' }, e));
+    },
+  };
+
   const calculatorCard: ExpandableCardConfig = {
     key: 'calculator',
     label: t('hub.items.calculator.label'),
@@ -288,6 +306,6 @@ export function getItemsGroup(): HubGroupDef {
         { spriteKey: 'sprite/ui/MoneyBag', offsetX: 12, offsetY: 2, scale: 0.85 },
       ],
     },
-    cards: [favoritesCard, protectionCard, autoStoreCard, petTeamsCard, calculatorCard, valueDisplayCard],
+    cards: [favoritesCard, protectionCard, autoStoreCard, seedDisposalCard, petTeamsCard, calculatorCard, valueDisplayCard],
   };
 }

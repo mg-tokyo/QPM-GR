@@ -5,6 +5,7 @@ import {
   liveGateDeps, openShops, raiseShopPanel, resetShopLayout, saveShopLayoutCells, setSimulatedHostMissing, shopGate, toggleShops,
   type ShopBuild,
 } from '../../features/multiShop';
+import { describeShopRates } from '../../features/shopRates';
 
 /** Each cached shop's gate as the next open would see it. Read-only. */
 function describeGates(): Record<string, unknown> {
@@ -87,4 +88,6 @@ export const multiShopDebugApi = {
       };
     },
   },
+  /** DAT-4: the rate lines drawn on the open shop's Celestial tiles. Read-only. */
+  shopRates: { describe: describeShopRates },
 };

@@ -1,23 +1,15 @@
 // src/ui/statsHubWindow/gardenTab.ts
 // Garden tab — mutation progress, tile cards, popover detail, filter persistence.
 
-import { storage } from '../../../utils/storage';
 import { t } from '../../../i18n';
 import { onGardenSnapshot, getGardenSnapshot, type GardenSnapshot } from '../../../features/garden/bridge';
-import { getMutationCatalog } from '../../../catalogs/gameCatalogs';
-import { computeMutationMultiplier } from '../../../utils/game/cropMultipliers';
 import { visibleInterval } from '../../../utils/scheduling/timerManager';
-import { createToggle } from '../../components';
 import { setStatsHubSpeciesOverride, setStatsHubExcludeMutationsOverride, setStatsHubTileOverride, setStatsHubExcludeMutationsAllMode } from '../../../features/garden/filters';
-import type { TileEntry, StatsHubFilters, SectionFilterSource } from './types';
-import { STATS_HUB_FILTERS_KEY, FILTER_MUTATIONS_FALLBACK } from './constants';
-import { plantSprite } from './spriteHelpers';
+import type { TileEntry, SectionFilterSource, StatsSearch } from './types';
+import { createEmptyState } from '../../components';
 import { pillBtnCss, makeCoinValueEl } from './styleHelpers';
-import { extractTiles, tileAllSpecies, tileHasAnySpecies, speciesBasePrice, tileValue, tilesToKeys } from './tileHelpers';
+import { extractTiles, tileAllSpecies, tileHasAnySpecies, tileValue, tilesToKeys } from './tileHelpers';
 import {
-  mutsMatch,
-  filterCompatibleMutations,
-  simulateMutationsAfterApplying,
   isTileActionable,
   countActionableFruits,
   countMaxSizeRemainingFruits,
@@ -25,112 +17,13 @@ import {
 import { closePopover } from './gardenPopover';
 import { buildTileSection } from './gardenTileCard';
 import { createGardenEtaStrip } from './gardenEta';
-
-// ---------------------------------------------------------------------------
-// Filter persistence
-// ---------------------------------------------------------------------------
-
-function loadStatsHubFilters(): StatsHubFilters {
-  return storage.get<StatsHubFilters>(STATS_HUB_FILTERS_KEY, {}) ?? {};
-}
-
-function saveStatsHubFilters(patch: Partial<StatsHubFilters>): void {
-  const current = loadStatsHubFilters();
-  storage.set(STATS_HUB_FILTERS_KEY, { ...current, ...patch });
-}
-
-/**
- * Returns the list of mutation display names for the filter pills.
- * Prefers the runtime mutation catalog so new game mutations appear automatically.
- * Falls back to the hardcoded list when the catalog isn't ready.
- */
-function getFilterMutations(): string[] {
-  const catalog = getMutationCatalog();
-  if (!catalog) return [...FILTER_MUTATIONS_FALLBACK];
-
-  const names: string[] = [];
-  for (const [id, entry] of Object.entries(catalog)) {
-    const displayName = typeof entry.name === 'string' && entry.name ? entry.name : id;
-    names.push(displayName);
-  }
-  return names.length > 0 ? names : [...FILTER_MUTATIONS_FALLBACK];
-}
-
-// ---------------------------------------------------------------------------
-// Garden value computation
-// ---------------------------------------------------------------------------
-
-function computeGardenValue(
-  tiles: TileEntry[],
-  selectedMutations: string[],
-  maxSizeOnly = false,
-): { current: number; potential: number } {
-  let current = 0;
-  let potential = 0;
-  for (const tile of tiles) {
-    const tileIsComplete = selectedMutations.length > 0 ? !isTileActionable(tile, selectedMutations) : true;
-
-    for (const slot of tile.slots) {
-      // Per-slot base price — rare-variant slots are priced as their own species
-      const base = speciesBasePrice(slot.species);
-      if (base <= 0) continue;
-      const mutMult = computeMutationMultiplier(slot.mutations).totalMultiplier;
-      const slotCurrent = Math.round(base * slot.targetScale * mutMult);
-      current += slotCurrent;
-
-      const potentialScale = (maxSizeOnly && slot.sizePercent < 100) ? slot.maxScale : slot.targetScale;
-
-      let potentialMutMult = mutMult;
-      if (selectedMutations.length > 0 && !tileIsComplete) {
-        const slotMissing = selectedMutations.filter(
-          (sel) => !slot.mutations.some((m) => mutsMatch(m, sel)),
-        );
-        const toAdd = filterCompatibleMutations(slot.mutations, slotMissing);
-        const withSelected = simulateMutationsAfterApplying(slot.mutations, toAdd);
-        potentialMutMult = computeMutationMultiplier(withSelected).totalMultiplier;
-      }
-
-      potential += Math.round(base * potentialScale * potentialMutMult);
-    }
-  }
-  return { current, potential };
-}
-
-// ---------------------------------------------------------------------------
-// Species filter dropdown
-// ---------------------------------------------------------------------------
-
-function buildSpeciesCheckRow(
-  label: string,
-  checked: boolean,
-  onChange: (checked: boolean) => void,
-  species?: string,
-): HTMLElement {
-  const row = document.createElement('label');
-  row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--qpm-text);';
-  row.addEventListener('mouseenter', () => { row.style.background = 'rgba(143,130,255,0.1)'; });
-  row.addEventListener('mouseleave', () => { row.style.background = ''; });
-
-  const toggle = createToggle({ checked, onChange, size: 'compact' });
-  row.appendChild(toggle.root);
-
-  if (species) {
-    const spriteWrap = plantSprite(species, [], 20, false);
-    spriteWrap.style.flexShrink = '0';
-    row.appendChild(spriteWrap);
-  }
-
-  const txt = document.createElement('span');
-  txt.textContent = label;
-  row.appendChild(txt);
-  return row;
-}
+import { buildSpeciesCheckRow, computeGardenValue, getFilterMutations, loadStatsHubFilters, saveStatsHubFilters } from './gardenHelpers';
 
 // ---------------------------------------------------------------------------
 // Main garden tab builder
 // ---------------------------------------------------------------------------
 
-export function buildGardenTab(container: HTMLElement): () => void {
+export function buildGardenTab(container: HTMLElement, search?: StatsSearch): () => void {
   container.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;';
 
   // Restore persisted filter state
@@ -430,10 +323,19 @@ export function buildGardenTab(container: HTMLElement): () => void {
       }
     }
 
-    const tiles = activeSpeciesFilters.size > 0
+    const bySpecies = activeSpeciesFilters.size > 0
       ? allTiles.filter((t) => tileHasAnySpecies(t, activeSpeciesFilters))
       : allTiles;
+    const query = search?.get() ?? '';
+    const tiles = query
+      ? bySpecies.filter((tile) => tileAllSpecies(tile).some((sp) => sp.toLowerCase().includes(query)))
+      : bySpecies;
 
+    if (tiles.length === 0 && query && bySpecies.length > 0) {
+      content.appendChild(createEmptyState(t('feature.statsHub.noMatches', { q: query })));
+      updateValueSummary([], selected);
+      return;
+    }
     if (tiles.length === 0) {
       const empty = document.createElement('div');
       empty.style.cssText = 'color:rgba(224,224,224,0.3);font-size:14px;padding:32px 0;text-align:center;';
@@ -557,8 +459,11 @@ export function buildGardenTab(container: HTMLElement): () => void {
     }
   }, 1000);
 
+  const unsubSearch = search?.onChange(renderContent) ?? null;
+
   renderContent();
   return () => {
+    unsubSearch?.();
     unsubscribe();
     readyCleanup();
     etaStrip.destroy();

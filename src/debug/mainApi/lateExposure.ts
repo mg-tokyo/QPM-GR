@@ -42,10 +42,20 @@ export async function exposeLateDebugApis(debugGlobalsEnabled: boolean): Promise
   const { getHatchStatsSnapshot, resetHatchStats } = await import('../../store/hatchStatsStore');
   (QPM_DEBUG_API as any).hatchStats = getHatchStatsSnapshot;
   (QPM_DEBUG_API as any).resetHatchStats = resetHatchStats;
-  const { getPitySnapshot, resetPityTracker, rebuildPityItem, rebuildPityAll, getPityLog, healPityViolations } = await import('../../store/pityTracker');
+  const {
+    getPitySnapshot, resetPityTracker, rebuildPityItem, rebuildPityAll, getPityLog, healPityViolations,
+    getPitySource, getGamePityCounts, unmatchedGamePityKeys,
+  } = await import('../../store/pityTracker');
   const { getGameAccountLastError } = await import('../../services/gameAccount');
   (QPM_DEBUG_API as any).pity = {
-    snapshot: getPitySnapshot,
+    // Saved keys unchanged (LGH reads them, PLT-1); `source` + `gameCounts` are additive (DAT-9 D5).
+    snapshot: () => ({ ...getPitySnapshot(), source: getPitySource(), gameCounts: getGamePityCounts()?.counts ?? null }),
+    game: () => {
+      const game = getGamePityCounts();
+      return game
+        ? { present: true, keys: Object.keys(game.counts).length, unknownKeys: game.unknownKeys, unmatched: unmatchedGamePityKeys(game) }
+        : { present: false, keys: 0, unknownKeys: [], unmatched: [] };
+    },
     reset: resetPityTracker,
     accountError: getGameAccountLastError,
     log: getPityLog,

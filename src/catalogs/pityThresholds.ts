@@ -13,6 +13,8 @@ import {
   getPlantSpecies,
 } from './gameCatalogs';
 import { getToolSpawnWeights } from './shopEligibility';
+import { getRarePatchPairs } from './logic/rarePatchPairsCatalog';
+import type { RarePatchPair } from './logic/rarePatchPairsCatalog';
 
 export const PITY_MULTIPLIER = 2;
 
@@ -64,7 +66,7 @@ export function getPityProximity(misses: number, thresholdPulls: number): PityPr
 export const RARE_PATCH_CHANCE = 1 / 250;
 export const RARE_PATCH_THRESHOLD = 500;
 
-/** patch species → rare variant species */
+/** patch species → rare variant species; fallback while the game's table is unparsed (DAT-8 D3). */
 export const RARE_PATCH_VARIANTS: Readonly<Record<string, string>> = {
   Daisy: 'PurpleDaisy',
   Clover: 'FourLeafClover',
@@ -72,9 +74,32 @@ export const RARE_PATCH_VARIANTS: Readonly<Record<string, string>> = {
   Cattail: 'VariegatedCattail',
 };
 
-const RARE_VARIANT_TO_PATCH: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(RARE_PATCH_VARIANTS).map(([patch, variant]) => [variant, patch]),
-);
+/** The game's pair for a patch species once parsed, the fallback literal until then. */
+export function rarePatchVariantFor(patchSpecies: string): string | undefined {
+  const pairs = getRarePatchPairs();
+  if (!pairs) return RARE_PATCH_VARIANTS[patchSpecies];
+  return pairs.find((p) => p.patch === patchSpecies)?.rare;
+}
+
+export function getPityRarePatchPairs(): readonly RarePatchPair[] {
+  return getRarePatchPairs() ?? Object.entries(RARE_PATCH_VARIANTS).map(([patch, rare]) => ({ patch, rare }));
+}
+
+let variantToPatchFor: readonly RarePatchPair[] | null | undefined;
+let variantToPatch: Readonly<Record<string, string>> = {};
+
+// Literal ∪ game pairs, so crops saved under a literal pair keep their bucket after the table loads.
+function rareVariantToPatch(): Readonly<Record<string, string>> {
+  const pairs = getRarePatchPairs();
+  if (pairs !== variantToPatchFor) {
+    const map: Record<string, string> = {};
+    for (const [patch, variant] of Object.entries(RARE_PATCH_VARIANTS)) map[variant] = patch;
+    for (const p of pairs ?? []) map[p.rare] = p.patch;
+    variantToPatch = map;
+    variantToPatchFor = pairs;
+  }
+  return variantToPatch;
+}
 
 // AmberCapsule pulls tools, not flora: log action `openAmberCapsule` carries `toolIds`.
 // Verified 3651-amber+rainshop/.../pityConfig.ts:12-15, V28_QuinoaUserJson.ts:979-986.
@@ -102,11 +127,11 @@ export interface PityOutcome {
 
 /** Counter bucket for a harvested crop: rare variants share their patch species' counters. */
 export function pityBucketFor(cropSpecies: string): string {
-  return RARE_VARIANT_TO_PATCH[cropSpecies] ?? cropSpecies;
+  return rareVariantToPatch()[cropSpecies] ?? cropSpecies;
 }
 
 export function isRareVariantSpecies(species: string): boolean {
-  return species in RARE_VARIANT_TO_PATCH;
+  return species in rareVariantToPatch();
 }
 
 export function pityCounterKey(kind: PityKind, itemId: string, outcomeId: string): string {
@@ -136,7 +161,7 @@ function growthOutcomes(): PityOutcome[] {
 }
 
 function seedOutcomes(species: string): PityOutcome[] {
-  const variant = RARE_PATCH_VARIANTS[species];
+  const variant = rarePatchVariantFor(species);
   const out: PityOutcome[] = [];
   if (variant) out.push({ outcomeId: variant, roll: 'variant', chance: RARE_PATCH_CHANCE, thresholdPulls: RARE_PATCH_THRESHOLD });
   return [...out, ...growthOutcomes()];

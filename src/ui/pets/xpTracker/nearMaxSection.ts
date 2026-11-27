@@ -3,7 +3,7 @@
 import { windowLog } from '../../core/modalWindow';
 import { type ActivePetInfo } from '../../../store/pets';
 import { readAtomValue } from '../../../core/atomRegistry';
-import { getPetSpriteDataUrlWithMutations } from '../../../sprite-v2/compat';
+import { createPetSprite } from '../../components/petSprite';
 import { getSpeciesXpPerLevel, calculateMaxStrength } from '../../../store/xpTracker';
 import { PASSIVE_XP_PER_HOUR, xpToMaxStr } from '../../../store/xpEta';
 import { formatCoins } from '../../../features/economy/valueCalculator';
@@ -508,11 +508,7 @@ async function updateNearMaxDisplay(
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;align-items:center;gap:8px;min-width:0;';
 
-      const img = document.createElement('img');
-      img.src = getPetSpriteDataUrlWithMutations(pet.species, pet.mutations ?? []) ?? '';
-      img.dataset.qpmSprite = `pet:${pet.species}`;
-      img.alt = pet.species;
-      img.style.cssText = 'width:20px;height:20px;object-fit:contain;image-rendering:pixelated;flex-shrink:0;';
+      const img = createPetSprite(pet.species, pet.mutations ?? [], { size: 20 });
 
       const nameEl = document.createElement('div');
       nameEl.style.cssText = 'flex:1;min-width:0;font-size:12px;color:var(--qpm-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
@@ -600,12 +596,7 @@ async function updateNearMaxDisplay(
           slotButton.appendChild(slotNumber);
 
           if (slotPet?.species) {
-            const slotImg = document.createElement('img');
-            slotImg.src = getPetSpriteDataUrlWithMutations(slotPet.species, slotPet.mutations ?? []) ?? '';
-            slotImg.dataset.qpmSprite = `pet:${slotPet.species}`;
-            slotImg.alt = slotPet.species;
-            slotImg.style.cssText = 'width:18px;height:18px;object-fit:contain;image-rendering:pixelated;flex-shrink:0;';
-            slotButton.appendChild(slotImg);
+            slotButton.appendChild(createPetSprite(slotPet.species, slotPet.mutations ?? [], { size: 18 }));
           } else {
             const slotSpacer = document.createElement('span');
             slotSpacer.style.cssText = 'width:18px;height:18px;display:inline-block;flex-shrink:0;';

@@ -2,10 +2,10 @@ import { t } from '../../../i18n';
 import { createSectionHeader } from '../../components';
 import { getPlantSpeciesSafe as getAllPlantSpecies } from '../../../utils/game/catalogHelpers';
 import {
-  RARE_PATCH_VARIANTS,
   getPityCapsuleIds,
   getPityEggIds,
   getPityOutcomes,
+  getPityRarePatchPairs,
   isRareVariantSpecies,
   type PityKind,
   type PityOutcome,
@@ -89,7 +89,7 @@ export function buildReferenceTab(): HTMLElement {
   if (plantShared.length > 0) {
     plants.appendChild(makeNote(t('feature.pity.refAllPlants', { count: plantIds.length, list: outcomeList(plantShared) })));
   }
-  for (const patch of Object.keys(RARE_PATCH_VARIANTS)) {
+  for (const { patch } of getPityRarePatchPairs()) {
     const variant = getPityOutcomes({ kind: 'seed', id: patch }).find((o) => o.roll === 'variant');
     if (!variant) continue;
     plants.appendChild(makeLine(

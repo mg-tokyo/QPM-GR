@@ -4,7 +4,6 @@ import {
   getPlantSafe as getPlantSpecies,
 } from '../../../utils/game/catalogHelpers';
 import {
-  estimatePityCount,
   getPityOutcomes,
   getPityProximity,
   pityCounterKey,
@@ -12,7 +11,14 @@ import {
   type PityOutcome,
   type PityProximity,
 } from '../../../catalogs/pityThresholds';
-import { pityGapFor, type PityCounter, type PityTrackerState } from '../../../store/pityTracker';
+import {
+  getGamePityCounts,
+  pityCountFor,
+  pityGapFor,
+  type GamePityCounts,
+  type PityCounter,
+  type PityTrackerState,
+} from '../../../store/pityTracker';
 import { getAnySpriteDataUrl, getProduceSpriteDataUrlWithMutations } from '../../../sprite-v2/compat';
 import { RAINBOW_GRADIENT } from '../statsHubWindow/constants';
 
@@ -23,6 +29,8 @@ export interface PityRowModel {
   spriteUrl: string;
   outcomes: PityOutcome[];
   observed: boolean;
+  /** At least one outcome carries the game's own count. */
+  fromGame: boolean;
   /** Highest estimate/threshold ratio across outcomes; drives Tracking order. */
   progress: number;
 }
@@ -91,7 +99,10 @@ export function isObserved(counter: PityCounter | null | undefined): counter is 
 
 export interface OutcomeProgress {
   counter: PityCounter | null;
+  /** QPM saw pulls for this outcome. */
   observed: boolean;
+  /** `estimate` is the game's own count (exact). */
+  fromGame: boolean;
   estimate: number;
   proximity: PityProximity;
   /** Unobserved pulls of this kind since the counter's last reset — >0 means the estimate is approximate. */
@@ -100,17 +111,28 @@ export interface OutcomeProgress {
   corrected: boolean;
 }
 
-export function outcomeProgress(row: Pick<PityRowModel, 'kind' | 'id'>, outcome: PityOutcome, state: PityTrackerState): OutcomeProgress {
-  const counter = state.counters[pityCounterKey(row.kind, row.id, outcome.outcomeId)] ?? null;
-  if (!isObserved(counter)) return { counter, observed: false, estimate: 0, proximity: 'far', gap: 0, corrected: false };
-  const estimate = estimatePityCount(counter, outcome.thresholdPulls, state.account?.createdAt ?? null);
+export function outcomeProgress(
+  row: Pick<PityRowModel, 'kind' | 'id'>,
+  outcome: PityOutcome,
+  state: PityTrackerState,
+  game: GamePityCounts | null = getGamePityCounts(),
+): OutcomeProgress {
+  const key = pityCounterKey(row.kind, row.id, outcome.outcomeId);
+  const counter = state.counters[key] ?? null;
+  const observed = isObserved(counter);
+  const fromGame = game?.counts[key] !== undefined;
+  if (!observed && !fromGame) return { counter, observed, fromGame, estimate: 0, proximity: 'far', gap: 0, corrected: false };
+  const estimate = pityCountFor(state, key, outcome.thresholdPulls, game) ?? 0;
+  // Gap and correction describe QPM's estimate; an exact game count has neither (D3).
+  const estimated = !fromGame && observed ? counter : null;
   return {
     counter,
-    observed: true,
+    observed,
+    fromGame,
     estimate,
     proximity: getPityProximity(estimate, outcome.thresholdPulls),
-    gap: pityGapFor(state, row.kind, counter),
-    corrected: counter.correction < 0,
+    gap: estimated ? pityGapFor(state, row.kind, estimated) : 0,
+    corrected: estimated ? estimated.correction < 0 : false,
   };
 }
 
@@ -127,20 +149,23 @@ export function makeSpriteEl(url: string, size: number): HTMLElement {
   return wrap;
 }
 
-export function buildRows(kind: PityKind, ids: string[], state: PityTrackerState): PityRowModel[] {
+export function buildRows(
+  kind: PityKind, ids: string[], state: PityTrackerState, game: GamePityCounts | null = getGamePityCounts(),
+): PityRowModel[] {
   const rows: PityRowModel[] = [];
   for (const id of ids) {
     const outcomes = getPityOutcomes({ kind, id });
     if (outcomes.length === 0) continue;
     let observed = false;
+    let fromGame = false;
     let progress = 0;
     for (const outcome of outcomes) {
-      const p = outcomeProgress({ kind, id }, outcome, state);
-      if (!p.observed) continue;
-      observed = true;
-      progress = Math.max(progress, p.estimate / outcome.thresholdPulls);
+      const p = outcomeProgress({ kind, id }, outcome, state, game);
+      if (p.observed) observed = true;
+      if (p.fromGame) fromGame = true;
+      if (p.observed || p.fromGame) progress = Math.max(progress, p.estimate / outcome.thresholdPulls);
     }
-    rows.push({ kind, id, name: itemName(kind, id), spriteUrl: spriteUrl(kind, id), outcomes, observed, progress });
+    rows.push({ kind, id, name: itemName(kind, id), spriteUrl: spriteUrl(kind, id), outcomes, observed, fromGame, progress });
   }
   return rows;
 }

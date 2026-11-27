@@ -6,6 +6,8 @@ const pad = (s: string): string => `${s};${'/* pad */'.repeat(150)}`;
 const TEXTS: Record<string, string> = { [X]: pad('var CYCLE_MARKER=1'), [Y]: pad('var locale=1') };
 
 let candidates: string[] = [];
+// Resource-timing responseStatus per candidate URL; absent = field missing (non-Chrome).
+let entryStatus: Record<string, number> = {};
 // Per-URL queue of statuses; empty queue = 200.
 let statusQueue: Record<string, number[]> = {};
 const fetchImpl = vi.fn(async (url: string) => {
@@ -17,7 +19,9 @@ const fetchImpl = vi.fn(async (url: string) => {
 vi.mock('../../diagnostics/logger', () => ({ createNamedLogger: () => ({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }) }));
 vi.mock('../../core/pageContext', () => ({
   pageWindow: {
-    performance: { getEntriesByType: () => candidates.map((name) => ({ name })) },
+    performance: {
+      getEntriesByType: () => candidates.map((name) => (name in entryStatus ? { name, responseStatus: entryStatus[name] } : { name })),
+    },
     fetch: (u: string) => fetchImpl(u),
   },
 }));
@@ -31,7 +35,39 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   fetchImpl.mockClear();
   candidates = [X];
+  entryStatus = {};
   statusQueue = {};
+});
+
+describe('bundleParser missing chunks (game 2179 stale CDN index)', () => {
+  it('a 404 chunk is requested once, never retried or re-armed', async () => {
+    const m = await load();
+    statusQueue[X] = [404];
+    for (const k of ['CYCLE_MARKER', 'other-a', 'other-b']) expect(await m.fetchBundleContaining(k)).toBeNull();
+    candidates = [X, Y];
+    await m.fetchBundleContaining('CYCLE_MARKER');
+    expect(await m.fetchBundleChunkText(X)).toBeNull();
+    expect(callsTo(X)).toBe(1);
+    expect(m.getBundleFetchStats()).toMatchObject({ missing: 1, failedUrls: [], givenUpUrls: [] });
+  });
+
+  it('a resource entry that failed is not a candidate', async () => {
+    candidates = [X, Y];
+    entryStatus = { [X]: 404, [Y]: 200 };
+    const m = await load();
+    expect(m.findMainBundleUrl()).toBe(Y);
+    expect(await m.fetchBundleContaining('CYCLE_MARKER')).toBeNull();
+    expect(callsTo(X)).toBe(0);
+  });
+
+  it('isFailedResourceEntry: only a numeric status >= 400', async () => {
+    const m = await load();
+    const e = (o: object): PerformanceEntry => o as PerformanceEntry;
+    expect(m.isFailedResourceEntry(e({ name: X, responseStatus: 404 }))).toBe(true);
+    expect(m.isFailedResourceEntry(e({ name: X, responseStatus: 200 }))).toBe(false);
+    expect(m.isFailedResourceEntry(e({ name: X, responseStatus: 0 }))).toBe(false);
+    expect(m.isFailedResourceEntry(e({ name: X }))).toBe(false);
+  });
 });
 
 describe('bundleParser fetch failures (REL-7)', () => {
@@ -96,6 +132,18 @@ describe('bundleParser fetch failures (REL-7)', () => {
     expect(callsTo(T)).toBe(1);
     expect(m.getBundleFetchStats()).toMatchObject({ tooSmall: 1, failedUrls: [], givenUpUrls: [] });
     delete TEXTS[T];
+  });
+
+  it('finds chunks under /runtime-assets/assets/ (game ≥2179)', async () => {
+    const R = 'https://magicgarden.gg/runtime-assets/assets/Boot-R.js';
+    const M = 'https://magicgarden.gg/runtime-assets/manifest.rgba8.abc.json';
+    TEXTS[R] = pad('var RUNTIME_MARKER=1');
+    candidates = [X, R, M];
+    const m = await load();
+    expect(await m.fetchBundleContaining('RUNTIME_MARKER')).toBe(TEXTS[R]);
+    expect(callsTo(M)).toBe(0);
+    expect(await m.fetchBundleChunkText(R)).toBe(TEXTS[R]);
+    delete TEXTS[R];
   });
 
   it("a consumer's new-chunk retry reaches the re-armed URL", async () => {

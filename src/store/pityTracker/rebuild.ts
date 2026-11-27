@@ -1,6 +1,7 @@
 import { getPityOutcomes, type PityKind } from '../../catalogs/pityThresholds';
 import { MAX_HITS, ctx, migrateCounters, notify, persist, publishPityRow, type PityCounter, type PityHit } from './state';
 import { applyRoll } from './rolls';
+import { awaitsRarePairs } from './log';
 
 function keyPrefix(kind: PityKind, itemId: string): string {
   return `${kind}:${itemId}:`;
@@ -41,6 +42,7 @@ export function rebuildPityAll(): void {
  */
 export function applyPendingRebuild(): boolean {
   if (!ctx.pendingRebuild) return false;
+  if (ctx.log.some(awaitsRarePairs)) return false;
   const checked = new Set<string>();
   for (const e of ctx.log) {
     const id = `${e.k}:${e.i}`;

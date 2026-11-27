@@ -2,10 +2,11 @@ import { subscribeAtomValue } from '../../core/atomRegistry';
 import { storage } from '../../utils/storage';
 import {
   CAPSULE_PITY_THRESHOLDS,
-  RARE_PATCH_VARIANTS,
   pityBucketFor,
+  rarePatchVariantFor,
   type PityKind,
 } from '../../catalogs/pityThresholds';
+import { onRarePatchPairsChange, onRarePatchPairsSettled } from '../../catalogs/logic/rarePatchPairsCatalog';
 import { getGameAccountLastError } from '../../services/gameAccount';
 import {
   ACTIVITY_LOG_CAP,
@@ -33,7 +34,9 @@ import { refreshAccount } from './account';
 import { diffGardenSlots, growthMutationOf, readGardenSlots } from './garden';
 import { healPityViolations } from './invariants';
 import { applyPendingRebuild } from './rebuild';
+import { trimLog } from './log';
 import { startPityScope, stopPityScope } from './scoped';
+import { applyGamePityCounters } from './gameCounters';
 
 export type { PityCounter, PityHit, PityAccount, PityLifetime, PendingHatch, PityTrackerState } from './state';
 export { pityGapFor } from './rolls';
@@ -42,6 +45,8 @@ export { growthMutationOf, readGardenSlots, diffGardenSlots } from './garden';
 export { rebuildPityItem, rebuildPityAll } from './rebuild';
 export { healPityViolations, findPityInvariantViolations } from './invariants';
 export type { PullLogEntry } from './log';
+export type { GamePityCounts, PityCountedOutcome } from './gameCounters';
+export { getGamePityCounts, getPitySource, pityCountedOutcomes, pityCountFor, unmatchedGamePityKeys } from './gameCounters';
 
 export function getPityLog(): readonly import('./log').PullLogEntry[] {
   return ctx.log;
@@ -78,7 +83,7 @@ function applyEntry(entry: ActivityEntry, now: number): boolean {
         const species = rec && typeof rec.species === 'string' ? rec.species : null;
         if (!species) continue;
         const bucket = pityBucketFor(species);
-        const variant = RARE_PATCH_VARIANTS[bucket];
+        const variant = rarePatchVariantFor(bucket);
         const source = `${key}#${index}`;
         if (variant) recordRoll('seed', bucket, 'variant', species === variant ? variant : null, at, source);
         // Growth roll waits for the slot that produced this crop (see matchHarvests).
@@ -118,6 +123,7 @@ function processMyData(rawValue: unknown): void {
   if (!data) return;
   const now = Date.now();
   let changed = false;
+  const gameChanged = applyGamePityCounters(data.pityCounters);
   ctx.observedNow = { egg: 0, seed: 0, capsule: 0 };
   if (applyPendingRebuild()) changed = true;
   if (replayHatchHistory()) changed = true;
@@ -154,11 +160,11 @@ function processMyData(rawValue: unknown): void {
   if (!ctx.seeded) {
     ctx.seeded = true;
     persist();
-    if (changed) notify();
+    if (changed || gameChanged) notify();
     return;
   }
   if (changed || gardenDirty) persist();
-  if (changed) notify();
+  if (changed || gameChanged) notify();
   if (changed) healPityViolations();
 
   // JWT may have refreshed since startup — throttle inside refreshAccount handles cadence.
@@ -170,6 +176,8 @@ function resetSession(): void {
   ctx.pendingCrops = [];
   ctx.pendingGone = [];
   ctx.historyReplayed = false;
+  ctx.game = null;
+  ctx.gameRaw = undefined;
 }
 
 function subscribeMyData(): void {
@@ -198,16 +206,30 @@ function onPityBound(first: boolean): void {
   notify();
 }
 
+let pairCleanups: Array<() => void> = [];
+
+/** Replays and folds held back by `awaitsRarePairs` can run now; rows gain the new rare outcomes. */
+function onRarePairsReady(): void {
+  if (!ctx.started) return;
+  applyPendingRebuild();
+  trimLog();
+  if (ctx.logDirty) persist();
+  notify();
+}
+
 export function startPityTracker(): void {
   if (ctx.started) return;
   ctx.started = true;
   resetSession();
   diag.register('Waiting for the player id to load observed pity streaks');
   loadEnabled();
+  pairCleanups = [onRarePatchPairsChange(onRarePairsReady), onRarePatchPairsSettled(onRarePairsReady)];
   startPityScope(onPityBound);
 }
 
 export function stopPityTracker(): void {
+  for (const off of pairCleanups) off();
+  pairCleanups = [];
   ctx.unsubscribe?.();
   ctx.unsubscribe = null;
   stopPityScope();

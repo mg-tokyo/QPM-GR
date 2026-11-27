@@ -52,6 +52,7 @@ import {
   buildDivider,
   buildItemsSection,
   buildPinnedSection,
+  buildShopRatesSwitch,
   buildToolbar,
   styleFilterButton,
 } from './layout';
@@ -116,6 +117,8 @@ function renderShopRestockWindow(root: HTMLElement): void {
     }, SEARCH_DEBOUNCE_MS);
   });
 
+  const shopRatesSwitch = buildShopRatesSwitch();
+  toolbar.appendChild(shopRatesSwitch.root);
   root.appendChild(toolbar);
 
   const updateLastUpdated = (): void => {
@@ -422,6 +425,7 @@ function renderShopRestockWindow(root: HTMLElement): void {
     flushPredCleanups();
     flushHistCleanups();
     journalBlock?.destroy();
+    shopRatesSwitch.destroy();
     stopWeatherDataUpdates();
     stopTicker();
     stopSpritesReady();

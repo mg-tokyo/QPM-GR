@@ -1,4 +1,6 @@
+import { isShopRatesEnabled, onShopRatesEnabledChange, setShopRatesEnabled } from '../../../features/shopRates';
 import { t } from '../../../i18n';
+import { createToggle } from '../../components';
 import { getShopFilters } from '../restockWindowConstants';
 import { DEFAULT_PINNED_MAX, FILTER_LABEL_KEYS, MIN_HIST, MIN_PINNED } from './constants';
 
@@ -75,6 +77,22 @@ export function buildToolbar(search: string): ToolbarParts {
 
   toolbar.append(filterGroup, searchInput, refreshBtn, refreshBudgetEl, lastUpdatedEl);
   return { toolbar, filterBtns, searchInput, refreshBtn, refreshBudgetEl, lastUpdatedEl };
+}
+
+/** DAT-4: the switch for the chance line under Celestial tiles in the game's shop. */
+export function buildShopRatesSwitch(): { root: HTMLElement; destroy: () => void } {
+  const toggle = createToggle({
+    size: 'compact',
+    checked: isShopRatesEnabled(),
+    label: t('feature.shopRestock.shopRatesLabel'),
+    onChange: setShopRatesEnabled,
+  });
+  toggle.root.title = t('feature.shopRestock.shopRatesTooltip');
+  toggle.root.style.flexShrink = '0';
+  toggle.input.setAttribute('aria-label', t('feature.shopRestock.shopRatesTooltip'));
+  toggle.root.dataset.tour = 'restock-shop-rates';
+  const destroy = onShopRatesEnabledChange((on) => { toggle.setChecked(on); });
+  return { root: toggle.root, destroy };
 }
 
 export function buildPinnedSection(pinnedHeight: number | null, collapsed: boolean): {

@@ -1,7 +1,7 @@
 import { getPetMetadata } from './data/petMetadata';
 import { getFavoritedItemIds, getInventoryItems, readInventoryDirect, type InventoryItem } from '../../store/inventory';
 import { calculateMaxStrength } from '../../store/xpTracker';
-import { getPetSpriteDataUrlWithMutations } from '../../sprite-v2/compat';
+import { createPetSprite } from '../../ui/components/petSprite';
 import { storage } from '../../utils/storage';
 import { warnFeature } from './_diagnostics';
 import { delay } from '../../utils/scheduling/scheduling';
@@ -306,18 +306,10 @@ function createConfirmRow(entry: FlaggedPet): HTMLElement {
   iconWrap.style.cssText = 'width:42px;height:42px;border-radius:10px;background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;overflow:hidden;';
 
   if (entry.pet.species) {
-    try {
-      const image = document.createElement('img');
-      image.src = getPetSpriteDataUrlWithMutations(entry.pet.species, entry.pet.mutations);
-      image.alt = entry.pet.species;
-      image.style.cssText = 'width:42px;height:42px;image-rendering:pixelated;object-fit:contain;';
-      iconWrap.appendChild(image);
-    } catch {
-      const fallback = document.createElement('div');
-      fallback.textContent = buildFallbackMonogram(entry.pet);
-      fallback.style.cssText = 'font-size:12px;font-weight:700;';
-      iconWrap.appendChild(fallback);
-    }
+    iconWrap.appendChild(createPetSprite(entry.pet.species, entry.pet.mutations, {
+      size: 42,
+      fallback: buildFallbackMonogram(entry.pet),
+    }));
   } else {
     const fallback = document.createElement('div');
     fallback.textContent = buildFallbackMonogram(entry.pet);

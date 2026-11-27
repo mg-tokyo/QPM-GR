@@ -1,8 +1,7 @@
-// Observed Bad Luck Protection streaks. The game's real counters are server-only
-// (player schema `serverOnly.pityCounters` is stripped before the client), so this
-// store only counts pulls QPM has watched via `myData.activityLogs` — a rolling
-// 25-entry window, so nothing can be backfilled. Crop growth rolls are attributed
-// per garden slot (see pityTrackerGarden.ts) so granted mutations never count.
+// Observed Bad Luck Protection streaks: pulls QPM watched via `myData.activityLogs`
+// (a rolling 25-entry window, nothing backfilled). Live builds also send the game's own
+// counters (`myData.pityCounters`, see gameCounters.ts); those win where present and are
+// held in memory only. Crop growth rolls are attributed per garden slot (garden.ts).
 
 import { createStoreDiagnostics } from '../_storeDiagnostics';
 import { type PityKind } from '../../catalogs/pityThresholds';
@@ -10,6 +9,7 @@ import { serverEntryKey } from '../petActivity';
 import { type SlotMap, type SlotRecord } from './garden';
 import { parseLog, type PendingRebuild, type PullLogEntry } from './log';
 import type { PityCopy } from './merge';
+import type { GamePityCounts } from './gameCounters';
 
 export const diag = createStoreDiagnostics('storePityTracker', 'pityTracker');
 
@@ -158,6 +158,9 @@ export const ctx = {
   pendingRebuild: null as PendingRebuild | null,
   /** Log entries the last merge could not place this session (shown on the diagnostics row). */
   mergeDropped: 0,
+  /** The game's own counters from the last `myData`; null when the slot sends none. Never saved. */
+  game: null as GamePityCounts | null,
+  gameRaw: undefined as unknown,
 };
 
 export function notify(): void {
@@ -172,6 +175,8 @@ export function publishPityRow(): void {
     observedSince: ctx.state.observedSince,
     mergeDropped: ctx.mergeDropped,
     rebuildPending: ctx.pendingRebuild ? 1 : 0,
+    gameCounts: ctx.game ? Object.keys(ctx.game.counts).length : -1,
+    gameUnknown: ctx.game?.unknownKeys.length ?? 0,
   });
 }
 

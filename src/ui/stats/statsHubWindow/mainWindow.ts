@@ -4,9 +4,11 @@
 import { toggleWindow, windowLog } from '../../core/modalWindow';
 import { storage } from '../../../utils/storage';
 import { t } from '../../../i18n';
+import { createSearchInput } from '../../components';
 import { STATS_HUB_ACTIVE_TAB_KEY } from './constants';
 import { buildGardenTab } from './gardenTab';
 import { buildEconomyTab } from './economyTab';
+import type { StatsSearch } from './types';
 
 export function openStatsHubWindow(): void {
   toggleWindow('stats-hub', `📊 ${t('feature.statsHub.title')}`, renderStatsHub, '920px', '85vh');
@@ -53,7 +55,27 @@ export function renderStatsHub(root: HTMLElement): void {
 
   const gardenBtn = makeTab(`🌿 ${t('feature.statsHub.tabGarden')}`);
   const economyBtn = makeTab(`💰 ${t('feature.statsHub.tabEconomy')}`);
-  tabBar.append(gardenBtn, economyBtn);
+  // One box for both tabs; kept across tab switches, cleared when the window closes (DAT-5 D3).
+  let query = '';
+  const searchListeners = new Set<() => void>();
+  const search: StatsSearch = {
+    get: () => query,
+    onChange(cb) { searchListeners.add(cb); return () => { searchListeners.delete(cb); }; },
+  };
+  const searchBox = createSearchInput({
+    placeholder: t('feature.statsHub.searchPlaceholder'),
+    debounceMs: 150,
+    onInput: (value) => {
+      const next = value.trim().toLowerCase();
+      if (next === query) return;
+      query = next;
+      for (const cb of [...searchListeners]) cb();
+    },
+  });
+  searchBox.root.style.cssText += 'width:220px;margin:0 0 6px auto;align-self:center;';
+  searchBox.root.dataset.tour = 'stats-search';
+
+  tabBar.append(gardenBtn, economyBtn, searchBox.root);
   root.appendChild(tabBar);
 
   const tabContent = document.createElement('div');
@@ -80,9 +102,9 @@ export function renderStatsHub(root: HTMLElement): void {
 
     try {
       if (tab === 'garden') {
-        gardenCleanup = buildGardenTab(panel);
+        gardenCleanup = buildGardenTab(panel, search);
       } else {
-        economyCleanup = buildEconomyTab(panel);
+        economyCleanup = buildEconomyTab(panel, search);
       }
     } catch (error) {
       windowLog.warn('QPM-UI-002', { what: 'statsHub:tab', tab }, error);
@@ -103,6 +125,7 @@ export function renderStatsHub(root: HTMLElement): void {
     if ((e as CustomEvent).detail?.id !== WINDOW_ID) return;
     gardenCleanup?.(); gardenCleanup = null;
     economyCleanup?.(); economyCleanup = null;
+    searchBox.clear();
     needsRebuild = true;
   };
   const onWindowRestored = (e: Event) => {

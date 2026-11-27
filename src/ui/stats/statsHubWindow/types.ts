@@ -11,3 +11,9 @@ export interface StatsHubFilters {
 }
 
 export type SectionFilterSource = 'remaining' | 'complete' | null;
+
+/** The window's one search box (DAT-5): lower-cased, trimmed text; '' when empty. */
+export interface StatsSearch {
+  get(): string;
+  onChange(cb: () => void): () => void;
+}

@@ -62,6 +62,13 @@ function makeTrackerExpanded(key: string): (container: HTMLElement) => (() => vo
           const { renderPityTrackerContent } = await import('../../stats/pityTrackerWindow');
           spinner.remove();
           contentCleanup = renderPityTrackerContent(container);
+          // Tour — only in detached window context
+          if (isWindowOpen('trackers-v2-pity')) {
+            import('../../tour').then(({ checkTour, injectReplayButton }) => {
+              checkTour('trackers-v2-pity', container);
+              injectReplayButton('trackers-v2-pity');
+            });
+          }
         } else if (key === 'crops') {
           const { renderCropBoostContent } = await import('../../pets/cropBoostTrackerWindow');
           // renderCropBoostSection overwrites root.style.cssText with overflow-y:auto

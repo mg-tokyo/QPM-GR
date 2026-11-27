@@ -28,3 +28,12 @@ export const turtleTimerDiscovery: DiscoveryDefinition = {
     { id: 'contributions', selector: '[data-tour="turtle-contributions"]' },
   ],
 };
+
+export const pityTrackerDiscovery: DiscoveryDefinition = {
+  windowId: 'trackers-v2-pity',
+  maxVisible: 2,
+  items: [
+    { id: 'track', selector: '[data-tour="pity-track"]' },
+    { id: 'tabs', selector: '[data-tour="pity-tabs"]' },
+  ],
+};

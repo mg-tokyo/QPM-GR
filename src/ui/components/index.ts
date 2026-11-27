@@ -1,10 +1,11 @@
 // Leaf components
-export { createButton, type ButtonOptions } from './button';
+export { createButton, setButtonEnabled, type ButtonOptions } from './button';
 export { createToggle, type ToggleOptions } from './toggle';
 export { createSpinner } from './spinner';
 export { createEmptyState, type EmptyStateOptions } from './emptyState';
 export { createProgressBar, type ProgressBarOptions } from './progressBar';
 export { renderIcon, type IconOptions } from './icon';
+export { createPetSprite, type PetSpriteOptions } from './petSprite';
 export { createCurrencyAmount, type CurrencyAmountOptions } from './currencyAmount';
 export { createMutationBadge, type MutationBadgeOptions } from './mutationBadge';
 export { createRarityBadge, rarityColorVar } from './rarityBadge';

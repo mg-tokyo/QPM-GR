@@ -3,9 +3,11 @@ import {
   GROWTH_PITY_THRESHOLDS,
   RARE_PATCH_VARIANTS,
   getPityOutcomes,
+  rarePatchVariantFor,
   type PityKind,
   type PityRoll,
 } from '../../catalogs/pityThresholds';
+import { areRarePatchPairsSettled } from '../../catalogs/logic/rarePatchPairsCatalog';
 import { MAX_LOG_ENTRIES, ctx, type PityHit } from './state';
 import { applyRoll } from './rolls';
 
@@ -59,12 +61,18 @@ export function parseRebuild(raw: unknown): PendingRebuild | null {
 export function candidatesFor(entry: PullLogEntry): string[] {
   switch (entry.r) {
     case 'mutation': return Object.keys(GROWTH_PITY_THRESHOLDS);
-    case 'variant': { const v = RARE_PATCH_VARIANTS[entry.i]; return v ? [v] : []; }
+    // Literal too, so a pair the game later drops still replays its saved rolls (DAT-8 D3).
+    case 'variant': { const v = rarePatchVariantFor(entry.i) ?? RARE_PATCH_VARIANTS[entry.i]; return v ? [v] : []; }
     case 'species':
       if (entry.k === 'capsule') return Object.keys(CAPSULE_PITY_THRESHOLDS[entry.i] ?? {});
       return getPityOutcomes({ kind: entry.k, id: entry.i }).filter((o) => o.roll === 'species').map((o) => o.outcomeId);
     default: return [];
   }
+}
+
+/** A variant roll whose rare crop is unknown until the game's pair table has loaded: replaying it now counts nothing. */
+export function awaitsRarePairs(entry: PullLogEntry): boolean {
+  return entry.r === 'variant' && !areRarePatchPairsSettled() && candidatesFor(entry).length === 0;
 }
 
 export function appendPull(entry: PullLogEntry): void {
@@ -77,6 +85,8 @@ export function appendPull(entry: PullLogEntry): void {
 export function trimLog(): void {
   const excess = ctx.log.length - MAX_LOG_ENTRIES;
   if (excess <= 0) return;
+  // The checkpoint is permanent, so wait (log over the cap) rather than fold a roll that counts nothing.
+  if (ctx.log.slice(0, excess).some(awaitsRarePairs)) return;
   const folded = ctx.log.splice(0, excess);
   const target = { counters: ctx.state.checkpoint.counters, hits: [] as PityHit[], account: ctx.state.account };
   for (const e of folded) applyRoll(target, e.k, e.i, e.r, e.h, e.t, e.g);

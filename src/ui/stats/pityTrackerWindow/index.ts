@@ -12,8 +12,10 @@ import {
   isRareVariantSpecies,
   type PityKind,
 } from '../../../catalogs/pityThresholds';
+import { onRarePatchPairsChange } from '../../../catalogs/logic/rarePatchPairsCatalog';
 import {
   getPityAccountError,
+  getPitySource,
   isPityKindEnabled,
   setPityKindEnabled,
   subscribePity,
@@ -24,7 +26,7 @@ import { buildReferenceTab } from './reference';
 import { buildHitLog, buildItemRow } from './rows';
 import { buildRows, type PityRowModel } from './shared';
 
-const GUIDE_KEYS = ['feature.pity.guide1', 'feature.pity.guide2', 'feature.pity.guide3'] as const;
+const GUIDE_KEYS = ['feature.pity.guide1', 'feature.pity.guide2'] as const;
 
 type TabId = 'tracking' | 'reference';
 
@@ -44,6 +46,7 @@ const TRACK_KINDS: ReadonlyArray<{ kind: PityKind; labelKey: `feature.pity.${str
 function buildTrackToggles(): HTMLElement {
   const row = document.createElement('div');
   row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:11px;';
+  row.dataset.tour = 'pity-track';
 
   const label = document.createElement('span');
   label.textContent = t('feature.pity.trackLabel');
@@ -63,7 +66,40 @@ function buildTrackToggles(): HTMLElement {
   return row;
 }
 
-function buildHeader(onAccountChip: (el: HTMLElement) => void): HTMLElement {
+function makeChip(): HTMLElement {
+  const chip = document.createElement('span');
+  chip.style.cssText = [
+    'font-size:10px',
+    'font-weight:var(--qpm-weight-semibold)',
+    'color:var(--qpm-text)',
+    'background:var(--qpm-surface-3)',
+    'border-radius:var(--qpm-radius-pill)',
+    'padding:0 8px',
+    'line-height:1.8',
+    'white-space:nowrap',
+  ].join(';');
+  return chip;
+}
+
+interface HeaderRefs {
+  root: HTMLElement;
+  lead: HTMLElement;
+  sourceChip: HTMLElement;
+  accountChip: HTMLElement;
+  /** The guide line that names where the counts come from. */
+  guideSource: HTMLElement;
+}
+
+/** Lead, source chip and guide line follow where the counts come from (D4); the game can start or stop sending them. */
+function applySource(header: HeaderRefs): void {
+  const date = new Date(PITY_LAUNCH_TS).toLocaleDateString();
+  const fromGame = getPitySource() === 'game';
+  header.lead.textContent = fromGame ? t('feature.pity.leadGame') : t('feature.pity.lead', { date });
+  header.sourceChip.textContent = t(fromGame ? 'feature.pity.sourceGame' : 'feature.pity.sourceObserved');
+  header.guideSource.textContent = t(fromGame ? 'feature.pity.guide3Game' : 'feature.pity.guide3', { date });
+}
+
+function buildHeader(): HeaderRefs {
   const strip = document.createElement('div');
   strip.style.cssText = [
     'padding:8px 12px',
@@ -77,21 +113,13 @@ function buildHeader(onAccountChip: (el: HTMLElement) => void): HTMLElement {
   ].join(';');
 
   const lead = document.createElement('div');
-  lead.textContent = t('feature.pity.lead', { date: new Date(PITY_LAUNCH_TS).toLocaleDateString() });
 
-  const chip = document.createElement('span');
-  chip.style.cssText = [
-    'align-self:flex-start',
-    'font-size:10px',
-    'font-weight:var(--qpm-weight-semibold)',
-    'color:var(--qpm-text)',
-    'background:var(--qpm-surface-3)',
-    'border-radius:var(--qpm-radius-pill)',
-    'padding:0 8px',
-    'line-height:1.8',
-    'white-space:nowrap',
-  ].join(';');
-  onAccountChip(chip);
+  const chips = document.createElement('div');
+  chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+  chips.dataset.tour = 'pity-source';
+  const sourceChip = makeChip();
+  const accountChip = makeChip();
+  chips.append(sourceChip, accountChip);
 
   const guide = document.createElement('div');
   guide.style.cssText = 'display:none;flex-direction:column;gap:4px;font-size:10px;padding:4px 0 2px;';
@@ -100,6 +128,8 @@ function buildHeader(onAccountChip: (el: HTMLElement) => void): HTMLElement {
     item.textContent = t(key, { date: new Date(PITY_LAUNCH_TS).toLocaleDateString() });
     guide.appendChild(item);
   }
+  const guideSource = document.createElement('div');
+  guide.appendChild(guideSource);
   const guideHeader = createSectionHeader(t('feature.pity.howItWorks'), {
     size: 'compact',
     collapsible: true,
@@ -107,18 +137,21 @@ function buildHeader(onAccountChip: (el: HTMLElement) => void): HTMLElement {
     onToggle: (collapsed) => { guide.style.display = collapsed ? 'none' : 'flex'; },
   });
 
-  strip.append(lead, chip, buildTrackToggles(), guideHeader.root, guide);
-  return strip;
+  strip.append(lead, chips, buildTrackToggles(), guideHeader.root, guide);
+  const refs: HeaderRefs = { root: strip, lead, sourceChip, accountChip, guideSource };
+  applySource(refs);
+  return refs;
 }
 
 export function renderPityTrackerContent(container: HTMLElement): () => void {
   const cleanups: Array<() => void> = [];
   let activeTab: TabId = 'tracking';
   let currentState: PityTrackerState | null = null;
-  let accountChip: HTMLElement | null = null;
   let referenceEl: HTMLElement | null = null;
 
-  container.appendChild(buildHeader((chip) => { accountChip = chip; }));
+  const header = buildHeader();
+  const { accountChip } = header;
+  container.appendChild(header.root);
 
   const tabRow = document.createElement('div');
   tabRow.style.cssText = 'padding:8px 12px 0;flex-shrink:0;';
@@ -126,6 +159,7 @@ export function renderPityTrackerContent(container: HTMLElement): () => void {
     [{ id: 'tracking', label: t('feature.pity.tabTracking') }, { id: 'reference', label: t('feature.pity.tabReference') }],
     { defaultTab: 'tracking', onChange: (id) => { activeTab = id === 'reference' ? 'reference' : 'tracking'; render(); } },
   );
+  tabs.root.dataset.tour = 'pity-tabs';
   tabRow.appendChild(tabs.root);
   container.appendChild(tabRow);
 
@@ -143,7 +177,7 @@ export function renderPityTrackerContent(container: HTMLElement): () => void {
     if (isPityKindEnabled('seed')) rows.push(...buildRows('seed', seedIds, state));
     if (isPityKindEnabled('capsule')) rows.push(...buildRows('capsule', getPityCapsuleIds(), state));
     return rows
-      .filter((row) => row.observed)
+      .filter((row) => row.observed || row.fromGame)
       .sort((a, b) => b.progress - a.progress || a.name.localeCompare(b.name));
   }
 
@@ -155,6 +189,7 @@ export function renderPityTrackerContent(container: HTMLElement): () => void {
     } else {
       const list = document.createElement('div');
       list.style.cssText = 'display:flex;flex-direction:column;gap:2px;';
+      list.dataset.tour = 'pity-rows';
       for (const row of rows) list.appendChild(buildItemRow(row, state));
       body.appendChild(list);
     }
@@ -166,11 +201,10 @@ export function renderPityTrackerContent(container: HTMLElement): () => void {
     body.replaceChildren();
     const state = currentState;
     if (!state) return;
-    if (accountChip) {
-      accountChip.textContent = accountChipText(state);
-      const error = state.account?.createdAt == null ? getPityAccountError() : null;
-      accountChip.title = error ? t('feature.pity.accountError', { error }) : '';
-    }
+    applySource(header);
+    accountChip.textContent = accountChipText(state);
+    const error = state.account?.createdAt == null ? getPityAccountError() : null;
+    accountChip.title = error ? t('feature.pity.accountError', { error }) : '';
     if (!areCatalogsReady()) {
       body.appendChild(createEmptyState(t('feature.pity.catalogsLoading')));
       return;
@@ -189,6 +223,7 @@ export function renderPityTrackerContent(container: HTMLElement): () => void {
   }));
   cleanups.push(subscribePityEnabled(() => { render(); }));
   if (!areCatalogsReady()) cleanups.push(onCatalogsReady(() => { referenceEl = null; render(); }));
+  cleanups.push(onRarePatchPairsChange(() => { referenceEl = null; render(); }));
 
   return () => {
     for (const fn of cleanups.splice(0)) {

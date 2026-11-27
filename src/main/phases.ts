@@ -51,6 +51,7 @@ import { startShopKeybinds } from '../features/shop/keybinds';
 import { startKeybindDispatcher } from '../features/input/keybinds';
 import { startMultiStorage } from '../features/multiStorage';
 import { startMultiShop } from '../features/multiShop';
+import { startShopRates } from '../features/shopRates';
 import { startStorageValue } from '../features/economy/storageValue';
 import { startStorageValueOverlay } from '../ui/economy/storageValueOverlay';
 import { startInventoryCapacity } from '../features/economy/inventoryCapacity';
@@ -131,7 +132,7 @@ export async function runFeaturePhases(cfg: QpmConfig): Promise<void> {
   startDayCycleSource();
   startDayClockDriftCheck(() => getServerNowMs() ?? Date.now());
   startMutationRulesSource();
-  if (areAlertsWipEnabled()) startRarePatchPairsSource();
+  startRarePatchPairsSource();
   startBagLimitSource();
   startChargedAbilityRulesSource();
   startGameHotkeysSource();
@@ -246,6 +247,7 @@ export async function runFeaturePhases(cfg: QpmConfig): Promise<void> {
   startKeybindDispatcher();
   startMultiStorage();
   startMultiShop();
+  startShopRates();
   startStorageValue();
   await yieldToBrowser();
   startStorageValueOverlay();

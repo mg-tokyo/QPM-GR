@@ -376,6 +376,9 @@ export const QPM_STORAGE_KEYS = [
   'qpm.multiShop.pick.v1',
   'qpm.multiShop.layout.v1',
 
+  // Celestial chance line under shop tiles (DAT-4: on/off)
+  'qpm.shopRates.enabled.v1',
+
   // Auto-store (GRD-2: on/off, per-storage switches, keep-in-bag list)
   'qpm.autoStore.v1',
 

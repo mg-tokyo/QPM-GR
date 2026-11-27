@@ -103,6 +103,13 @@ export function createButton(label: string, options: ButtonOptions = {}): HTMLBu
   return btn;
 }
 
+/** createButton styles `disabled` only at creation; use this to toggle it later. */
+export function setButtonEnabled(button: HTMLButtonElement, on: boolean): void {
+  button.disabled = !on;
+  button.style.opacity = on ? '' : '0.5';
+  button.style.cursor = on ? 'pointer' : 'not-allowed';
+}
+
 function applyHover(
   btn: HTMLButtonElement,
   vs: { base: string; hover: string },

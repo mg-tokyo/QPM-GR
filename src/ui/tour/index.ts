@@ -41,6 +41,7 @@ export async function initTourSystem(): Promise<void> {
     { cropBoostTour },
     { xpTrackerTour },
     { turtleTimerTour },
+    { pityTrackerTour },
     { battleshipTour },
     { camera3dTour },
     { alertsTour },
@@ -58,6 +59,7 @@ export async function initTourSystem(): Promise<void> {
     import('./tours/trackers/cropBoost'),
     import('./tours/trackers/xpTracker'),
     import('./tours/trackers/turtleTimer'),
+    import('./tours/trackers/pityTracker'),
     import('./tours/garden/battleship'),
     import('./tours/garden/camera3d'),
     import('./tours/config/alerts'),
@@ -76,6 +78,7 @@ export async function initTourSystem(): Promise<void> {
   registerTour(cropBoostTour);
   registerTour(xpTrackerTour);
   registerTour(turtleTimerTour);
+  registerTour(pityTrackerTour);
   registerTour(battleshipTour);
   registerTour(camera3dTour);
   if (areAlertsWipEnabled()) registerTour(alertsTour);
@@ -86,7 +89,7 @@ export async function initTourSystem(): Promise<void> {
     { hubDiscovery },
     { petManagerDiscovery, petOptimizerDiscovery },
     { statsHubDiscovery, publicRoomsDiscovery },
-    { cropBoostDiscovery, xpTrackerDiscovery, turtleTimerDiscovery },
+    { cropBoostDiscovery, xpTrackerDiscovery, turtleTimerDiscovery, pityTrackerDiscovery },
   ] = await Promise.all([
     import('./discovery/hub'),
     import('./discovery/pets'),
@@ -101,12 +104,13 @@ export async function initTourSystem(): Promise<void> {
   regDisc(cropBoostDiscovery);
   regDisc(xpTrackerDiscovery);
   regDisc(turtleTimerDiscovery);
+  regDisc(pityTrackerDiscovery);
 
   const [
     { hubHelp },
     { petManagerHelp, petOptimizerHelp },
     { statsHubHelp, publicRoomsHelp },
-    { cropBoostHelp, xpTrackerHelp, turtleTimerHelp },
+    { cropBoostHelp, xpTrackerHelp, turtleTimerHelp, pityTrackerHelp },
   ] = await Promise.all([
     import('./help/hub'),
     import('./help/pets'),
@@ -121,6 +125,7 @@ export async function initTourSystem(): Promise<void> {
   regHelp(cropBoostHelp);
   regHelp(xpTrackerHelp);
   regHelp(turtleTimerHelp);
+  regHelp(pityTrackerHelp);
 }
 
 /** First-load panel tours. The engine queues the alerts opt-in behind the welcome tour when both are due. */

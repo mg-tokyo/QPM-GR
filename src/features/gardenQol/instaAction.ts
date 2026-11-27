@@ -6,6 +6,7 @@
 
 import { pageWindow } from '../../core/pageContext';
 import { readAtomValueSync } from '../../core/atomRegistry';
+import { getItem } from '../../catalogs/gameCatalogs';
 import { healthBus } from '../../diagnostics/healthBus';
 import { createNamedLogger } from '../../diagnostics/logger';
 import { buildError } from '../../diagnostics/result';
@@ -63,7 +64,11 @@ function handleCropCleanser(): WebSocketSendResult | null {
   if (tileIdx == null) return null;
   const slotIdx = readAtomValueSync('selectedSlotId');
   if (slotIdx == null) return null;
+  // The `cropCleanser` action covers every cleanser tool; the wire names the selected one.
+  const toolId = readAtomValueSync('selectedItemId');
+  if (typeof toolId !== 'string') return null;
   return sendAction('CropCleanser', {
+    toolId,
     tileObjectIdx: tileIdx,
     growSlotIdx: slotIdx,
   });
@@ -75,8 +80,7 @@ function handleMutationPotion(): WebSocketSendResult | null {
   const slotIdx = readAtomValueSync('selectedSlotId');
   if (slotIdx == null) return null;
   // For Tool items, mySelectedItemIdAtom holds the toolId directly (game's
-  // getInventoryItemId returns toolId for tools). Potion toolIds follow
-  // <Mutation>Potion — WetPotion → Wet, FrozenPotion → Frozen, etc.
+  // getInventoryItemId returns toolId for tools).
   const selectedItemId = readAtomValueSync('selectedItemId');
   if (typeof selectedItemId !== 'string') return null;
   const mutation = resolveGrantedMutation(selectedItemId);
@@ -90,12 +94,11 @@ function handleMutationPotion(): WebSocketSendResult | null {
 
 // ── Mutation resolution ────────────────────────────────────────────────────
 
+// Name-stripping is wrong here: AmberlitPotion grants Ambershine, DawnboundPotion
+// Dawncharged, AmberboundPotion Ambercharged (live 2217 tool catalog).
 function resolveGrantedMutation(toolId: string): string | null {
-  if (toolId.endsWith('Potion')) {
-    const name = toolId.slice(0, -6);
-    return name.length > 0 ? name : null;
-  }
-  return null;
+  const granted = getItem(toolId)?.grantedMutation;
+  return typeof granted === 'string' && granted.length > 0 ? granted : null;
 }
 
 // ── Keydown handler ────────────────────────────────────────────────────────

@@ -10,28 +10,30 @@ const STORAGE_KEYS = { SeedSilo: 'seedSiloItems', ToolShack: 'toolShackItems', D
 const SETTLE_MS = 500;
 
 // The game's getInventoryItemId: unique items by instance id, stacks by their dex id.
-function matches(raw: unknown, itemId: string): boolean {
+function matches(raw: unknown, itemId: string, itemType?: string): boolean {
   if (!isRecord(raw)) return false;
+  if (itemType !== undefined && raw.itemType !== itemType) return false;
   return raw.id === itemId || raw.species === itemId || raw.toolId === itemId || raw.decorId === itemId;
 }
 
-function quantityOf(items: unknown, itemId: string): number {
+function quantityOf(items: unknown, itemId: string, itemType?: string): number {
   if (!Array.isArray(items)) return 0;
   let total = 0;
   for (const raw of items) {
-    if (!matches(raw, itemId)) continue;
+    if (!matches(raw, itemId, itemType)) continue;
     const q = isRecord(raw) ? raw.quantity : undefined;
     total += typeof q === 'number' ? q : 1;
   }
   return total;
 }
 
-function counts(itemId: string, storageId: StorageId): Counts {
+// Without itemType a species name also matches Produce of that species (bag crops share `species`).
+export function counts(itemId: string, storageId: StorageId, itemType?: string): Counts {
   const inventory = readSync('inventory');
   const stored = readSync(STORAGE_KEYS[storageId]);
   return {
-    bag: quantityOf(isRecord(inventory) ? inventory.items : undefined, itemId),
-    storage: stored === null ? null : quantityOf(stored, itemId),
+    bag: quantityOf(isRecord(inventory) ? inventory.items : undefined, itemId, itemType),
+    storage: stored === null ? null : quantityOf(stored, itemId, itemType),
   };
 }
 
@@ -59,8 +61,8 @@ async function move(direction: 'take' | 'put', itemId: string, storageId: Storag
 /** QPM_DEBUG_API.storageMove: the INP-5.1 / GRD-2.1 hand tests, one move per call (MoveItem on the wire). */
 export const storageMoveDebugApi = {
   storageMove: {
-    /** Storage → bag, whole stack. itemId = seed species, toolId or decorId (charged crystal: its instance id). */
-    take: (itemId: string, storageId: StorageId) => move('take', itemId, storageId),
+    /** Storage → bag: `quantity` items, or the whole stack when omitted. itemId = seed species, toolId or decorId (charged crystal: its instance id). */
+    take: (itemId: string, storageId: StorageId, quantity?: number) => move('take', itemId, storageId, quantity),
     /** Bag → storage: `quantity` items, or the whole stack when omitted. */
     put: (itemId: string, storageId: StorageId, quantity?: number) => move('put', itemId, storageId, quantity),
   },

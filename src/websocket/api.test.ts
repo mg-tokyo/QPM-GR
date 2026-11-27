@@ -108,3 +108,61 @@ describe('SetGrowSlotLock', () => {
     expect(sendRoomAction('SetGrowSlotLock', { slot: 41, growSlotId: 0, locked: false })).toEqual({ ok: false, reason: 'throttled' });
   });
 });
+
+describe('Wish', () => {
+  it('refuses a Wish that names no item', () => {
+    for (const bad of [{}, { itemId: '' }, { itemId: '   ' }, { itemId: 7 }]) {
+      expect(sendRoomAction('Wish', bad, { skipThrottle: true })).toEqual({ ok: false, reason: 'invalid_payload' });
+    }
+    expect(room.sent).toEqual([]);
+  });
+
+  it('sends a seed Wish as an envelope; the throttle is per species', () => {
+    const first = sendRoomAction('Wish', { itemId: 'Carrot' });
+    expect(first.ok && first.transport).toBe('envelope');
+    expect(sendRoomAction('Wish', { itemId: 'Tomato' }).ok).toBe(true);
+    expect(sendRoomAction('Wish', { itemId: 'Carrot' })).toEqual({ ok: false, reason: 'throttled' });
+    expect(room.sent).toHaveLength(2);
+  });
+});
+
+describe('LogItem', () => {
+  const targets = [
+    { kind: 'growSlot', slot: 12, slotsIndex: 0 },
+    { kind: 'petSlot', petId: 'pet-1' },
+    { kind: 'inventoryItem', itemId: 'crop-1' },
+    { kind: 'displayedCrop', tileType: 'Boardwalk', localTileIndex: 3, cropId: 'crop-2' },
+    { kind: 'pottedCrop', itemId: 'pot-1', slotId: 1 },
+  ];
+
+  it('sends each of the five target kinds as an envelope', () => {
+    for (const target of targets) {
+      const sent = sendRoomAction('LogItem', { target }, { skipThrottle: true });
+      expect(sent.ok && sent.transport).toBe('envelope');
+    }
+    expect(room.sent).toHaveLength(5);
+  });
+
+  it('refuses half-shapes and unknown kinds', () => {
+    for (const bad of [
+      {},
+      { target: null },
+      { target: { kind: 'growSlot', slot: 12 } },
+      { target: { kind: 'growSlot', slot: -1, slotsIndex: 0 } },
+      { target: { kind: 'petSlot', itemId: 'pet-1' } },
+      { target: { kind: 'displayedCrop', tileType: 'Dirt', localTileIndex: 3 } },
+      { target: { kind: 'pottedCrop', itemId: 'pot-1', slotId: 1.5 } },
+      { target: { kind: 'hand', itemId: 'x' } },
+      { itemId: 'crop-1' },
+    ]) {
+      expect(sendRoomAction('LogItem', bad, { skipThrottle: true })).toEqual({ ok: false, reason: 'invalid_payload' });
+    }
+    expect(room.sent).toEqual([]);
+  });
+
+  it('throttles per subject, not per type', () => {
+    expect(sendRoomAction('LogItem', { target: { kind: 'petSlot', petId: 'a' } }).ok).toBe(true);
+    expect(sendRoomAction('LogItem', { target: { kind: 'petSlot', petId: 'b' } }).ok).toBe(true);
+    expect(sendRoomAction('LogItem', { target: { kind: 'petSlot', petId: 'a' } })).toEqual({ ok: false, reason: 'throttled' });
+  });
+});

@@ -174,3 +174,35 @@ export const cropBoostHelp: HelpPanelDefinition = {
     },
   ],
 };
+
+export const pityTrackerHelp: HelpPanelDefinition = {
+  windowId: 'trackers-v2-pity',
+  groups: [
+    {
+      id: 'pity',
+      label: 'Bad Luck Protection',
+      cards: [
+        {
+          id: 'how-pity-works',
+          icon: { kind: 'sprite', value: 'sprite/ui/SeedIcon' },
+          title: 'How the counter works',
+          body: 'Every crop grown and egg hatched is a pull. A miss adds 1 to that outcome\'s counter, a hit resets it, and at the threshold the game forces the outcome.',
+          showMeSelector: '[data-tour="pity-rows"]',
+        },
+        {
+          id: 'guaranteed-pill',
+          icon: { kind: 'sprite', value: 'sprite/ui/MutationRainbow' },
+          title: 'Guaranteed next pull',
+          body: 'A green pill on a row means the counter is one short of the threshold: the next pull of that item gets the outcome. The hub tile counts these as "due".',
+        },
+        {
+          id: 'counts-source',
+          icon: { kind: 'sprite', value: 'sprite/ui/EggIconColor' },
+          title: 'Game counts vs QPM counts',
+          body: 'When the game sends its own counters, the numbers are exact. Otherwise QPM estimates them from the pulls it watched and your account\'s start date.',
+          showMeSelector: '[data-tour="pity-source"]',
+        },
+      ],
+    },
+  ],
+};

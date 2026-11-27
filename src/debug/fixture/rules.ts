@@ -129,6 +129,25 @@ function ownedSlotOf(payload: Record<string, unknown>, s: SessionState): string 
   return slot !== null && s.ownedSlots.has(slot) ? slot : null;
 }
 
+// Writes the real journal (irreversible), so only fixture-owned subjects (DAT-1 PD-B).
+function judgeLogItem(payload: Record<string, unknown>, s: SessionState): Judgement {
+  const target = payload.target;
+  if (!isRecord(target)) return refuse('bad-payload');
+  switch (target.kind) {
+    case 'growSlot':
+      return ownedSlotOf(target, s) ? ALLOW : refuse('slot-protected');
+    case 'petSlot':
+      return s.ownedPetIds.has(str(target.petId) ?? '') ? ALLOW : refuse('pet-protected');
+    case 'inventoryItem':
+    case 'pottedCrop': {
+      const itemId = str(target.itemId) ?? '';
+      return s.ownedItemIds.has(itemId) || s.ownedPetIds.has(itemId) ? ALLOW : refuse('item-protected');
+    }
+    default:
+      return refuse('slot-protected');
+  }
+}
+
 /** Pure: never mutates `s`; the session applies `effects` after an allow. */
 export function judgeSend(type: string, payload: Record<string, unknown>, s: SessionState, live: LiveView): Judgement {
   if (BACKGROUND_TYPES.has(type)) return ALLOW;
@@ -170,6 +189,8 @@ export function judgeSend(type: string, payload: Record<string, unknown>, s: Ses
       return s.ownedPetIds.has(str(payload.itemId) ?? '') ? ALLOW : refuse('pet-protected');
     case 'NamePet':
       return s.ownedPetIds.has(str(payload.petItemId) ?? '') ? ALLOW : refuse('pet-protected');
+    case 'LogItem':
+      return judgeLogItem(payload, s);
     default:
       return refuse('unknown-type');
   }

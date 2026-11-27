@@ -1,5 +1,5 @@
-import { estimatePityCount, getPityOutcomes, parsePityCounterKey, type PityKind } from '../../../catalogs/pityThresholds';
-import { getPityAccountCreatedAt, getPitySnapshot, isPityKindEnabled } from '../../../store/pityTracker';
+import type { PityKind } from '../../../catalogs/pityThresholds';
+import { getPitySnapshot, isPityKindEnabled, pityCountedOutcomes } from '../../../store/pityTracker';
 import { getMutationName, getPetSafe, getPlantSafe } from '../../../utils/game/catalogHelpers';
 import { fillTemplate } from '../bubbleTags';
 import { eggSlot, itemSlot, seedSlot } from '../bubbleIcons';
@@ -14,18 +14,14 @@ export const pityUrgency = (ratio: number): number =>
 interface Closest { kind: PityKind; itemId: string; outcomeId: string; remaining: number; ratio: number }
 
 function closest(nowMs: number): Closest | null {
-  const snap = getPitySnapshot();
-  const created = getPityAccountCreatedAt();
   let best: Closest | null = null;
-  for (const [key, counter] of Object.entries(snap.counters)) {
-    if ((counter.lastPullAt ?? 0) < nowMs - RECENT_MS) continue;
-    const parsed = parsePityCounterKey(key);
-    if (!parsed || !isPityKindEnabled(parsed.kind)) continue;
-    const outcome = getPityOutcomes({ kind: parsed.kind, id: parsed.itemId }).find((o) => o.outcomeId === parsed.outcomeId);
-    if (!outcome || outcome.thresholdPulls <= 0) continue;
-    const estimate = estimatePityCount(counter, outcome.thresholdPulls, created);
-    const ratio = (estimate + 1) / outcome.thresholdPulls;
-    if (!best || ratio > best.ratio) best = { ...parsed, remaining: Math.max(0, outcome.thresholdPulls - 1 - estimate), ratio };
+  // Recency comes from QPM's own counter; a game count with no pull QPM saw lately stays quiet.
+  for (const o of pityCountedOutcomes(getPitySnapshot())) {
+    if ((o.counter?.lastPullAt ?? 0) < nowMs - RECENT_MS || !isPityKindEnabled(o.kind)) continue;
+    const ratio = (o.count + 1) / o.thresholdPulls;
+    if (!best || ratio > best.ratio) {
+      best = { kind: o.kind, itemId: o.itemId, outcomeId: o.outcomeId, remaining: Math.max(0, o.thresholdPulls - 1 - o.count), ratio };
+    }
   }
   return best;
 }

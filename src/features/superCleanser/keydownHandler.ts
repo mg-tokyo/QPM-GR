@@ -64,7 +64,7 @@ function onKeyDownCapture(event: KeyboardEvent): void {
   for (const slot of matches) {
     const result = sendRoomAction(
       'CropCleanser',
-      { tileObjectIdx: snap.currentTileIdx, growSlotIdx: slot.slotId },
+      { toolId: CROP_CLEANSER_TOOL_ID, tileObjectIdx: snap.currentTileIdx, growSlotIdx: slot.slotId },
       { skipThrottle: true },
     );
     if (result.ok) {

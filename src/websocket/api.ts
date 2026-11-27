@@ -24,6 +24,8 @@ import {
   isNonEmptyString,
   isValidPurchaseShopItem,
   isValidSetGrowSlotLock,
+  isValidLogItem,
+  logItemThrottleKey,
   type MovePetTeamPayload,
   type PickupPetPayload,
   type PlacePetPayload,
@@ -77,6 +79,8 @@ export type RoomActionType =
   | 'PickupObject'
   | 'DropObject'
   | 'SetGrowSlotLock'
+  | 'Wish'
+  | 'LogItem'
   // Keep the SetRiddenPet member as the final entry of this union — the
   // QPM FULL PRIVATE overlay's apply-transforms.js anchors ws:extend-union
   // to that literal line and inserts automation-only types after it. Add
@@ -229,6 +233,8 @@ function validatePayload(type: RoomActionType, payload: Record<string, unknown>)
   switch (type) {
     case 'ToggleLockItem':
     case 'ToggleFavoriteItem':
+    // Wish: the wire's itemId is optional (beta messages.ts:777-783); QPM only ever names the seed species.
+    case 'Wish':
       return isNonEmptyString(payload.itemId);
     case 'FeedPet':
       return isNonEmptyString(payload.petItemId) && isNonEmptyString(payload.cropItemId);
@@ -310,7 +316,10 @@ function validatePayload(type: RoomActionType, payload: Record<string, unknown>)
       // `slot` is the local tile index; `slotType` is the tile type string.
       return isFiniteNumber(payload.slot) && isNonEmptyString(payload.slotType);
     case 'CropCleanser':
-      return isFiniteNumber(payload.tileObjectIdx) && isFiniteNumber(payload.growSlotIdx);
+      // `toolId` is the selected cleanser (live 2217 schema); missing → `invalid_message`.
+      return isNonEmptyString(payload.toolId)
+        && isFiniteNumber(payload.tileObjectIdx)
+        && isFiniteNumber(payload.growSlotIdx);
     case 'MutationPotion':
       return (
         isFiniteNumber(payload.tileObjectIdx)
@@ -365,6 +374,8 @@ function validatePayload(type: RoomActionType, payload: Record<string, unknown>)
       return true;
     case 'SetGrowSlotLock':
       return isValidSetGrowSlotLock(payload);
+    case 'LogItem':
+      return isValidLogItem(payload);
     default:
       return false;
   }
@@ -377,6 +388,7 @@ function getThrottleKey(type: RoomActionType, payload: Record<string, unknown>):
     case 'SellPet':
     case 'RetrieveItemFromStorage':
     case 'PutItemInStorage':
+    case 'Wish':
       return `${type}:${String(payload.itemId ?? '')}`;
     case 'PurchaseShopItem': {
       const item = (payload as unknown as PurchaseShopItemPayload).item;
@@ -428,6 +440,9 @@ function getThrottleKey(type: RoomActionType, payload: Record<string, unknown>):
       return `${type}:${String((payload as { movePetTeamId?: unknown }).movePetTeamId ?? '')}`;
     case 'SetPetTeamEmblem':
       return `${type}:${String(payload.teamId ?? '')}`;
+    // The private overlay replaces this function (ws:replace-getThrottleKey); there LogItem keys per type.
+    case 'LogItem':
+      return logItemThrottleKey(payload);
     default:
       return type;
   }

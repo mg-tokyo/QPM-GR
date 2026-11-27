@@ -23,7 +23,7 @@ import {
   type PityRowModel,
 } from './shared';
 
-/** Manual expand/collapse choices for the session; rows without an entry follow the observed-only default. */
+/** Manual expand/collapse choices for the session; rows without an entry open only when QPM saw pulls (game-only rows stay one line). */
 const rowExpandedOverride = new Map<string, boolean>();
 
 function makeDuePill(): HTMLElement {
@@ -46,7 +46,7 @@ function makeDuePill(): HTMLElement {
 function buildOutcomeRow(row: PityRowModel, outcome: PityOutcome, state: PityTrackerState): HTMLElement {
   const el = document.createElement('div');
   el.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
-  const { counter, observed, estimate, proximity, gap, corrected } = outcomeProgress(row, outcome, state);
+  const { counter, observed, fromGame, estimate, proximity, gap, corrected } = outcomeProgress(row, outcome, state);
 
   const head = document.createElement('div');
   head.style.cssText = 'display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;';
@@ -71,7 +71,12 @@ function buildOutcomeRow(row: PityRowModel, outcome: PityOutcome, state: PityTra
 
   const value = document.createElement('span');
   value.style.cssText = 'font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--qpm-text-muted);';
-  if (observed && counter) {
+  if (fromGame) {
+    value.style.color = proximityColor(proximity) ?? 'var(--qpm-text)';
+    value.style.fontWeight = 'var(--qpm-weight-semibold)';
+    value.textContent = t('feature.pity.sinceLastHit', { count: estimate.toLocaleString() });
+    if (counter?.lastHitAt) value.title = t('feature.pity.lastHit', { when: timeAgo(counter.lastHitAt) });
+  } else if (observed && counter) {
     value.style.color = proximityColor(proximity) ?? 'var(--qpm-text)';
     value.style.fontWeight = 'var(--qpm-weight-semibold)';
     let text = t('feature.pity.observedMisses', { misses: counter.misses.toLocaleString() });
@@ -109,7 +114,7 @@ function collapsedSummary(row: PityRowModel, state: PityTrackerState): { text: s
   let best: PityProximity = 'far';
   for (const outcome of row.outcomes) {
     const p = outcomeProgress(row, outcome, state);
-    if (!p.observed) continue;
+    if (!p.observed && !p.fromGame) continue;
     parts.push(t('feature.pity.collapsedSummary', {
       outcome: outcomeName(outcome),
       misses: p.estimate.toLocaleString(),

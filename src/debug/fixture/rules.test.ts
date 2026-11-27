@@ -288,3 +288,25 @@ describe('judgeSend: always refused', () => {
     expect(s.ownedSlots.size).toBe(0);
   });
 });
+
+describe('judgeSend: LogItem (DAT-1 PD-B)', () => {
+  const s = session({ ownedSlots: new Set(['41']), ownedPetIds: new Set(['pet-own']), ownedItemIds: new Set(['crop-own']) });
+  const log = (target: Record<string, unknown>): Judgement => judge('LogItem', { target }, s);
+
+  it('allows only fixture-owned subjects', () => {
+    expect(log({ kind: 'growSlot', slot: 41, slotsIndex: 0 }).allow).toBe(true);
+    expect(log({ kind: 'petSlot', petId: 'pet-own' }).allow).toBe(true);
+    expect(log({ kind: 'inventoryItem', itemId: 'crop-own' }).allow).toBe(true);
+    expect(log({ kind: 'inventoryItem', itemId: 'pet-own' }).allow).toBe(true);
+    expect(log({ kind: 'pottedCrop', itemId: 'crop-own', slotId: 0 }).allow).toBe(true);
+  });
+
+  it('refuses everything the fixture does not own', () => {
+    expect(reasonOf(log({ kind: 'growSlot', slot: 42, slotsIndex: 0 }))).toBe('slot-protected');
+    expect(reasonOf(log({ kind: 'petSlot', petId: 'pet-old' }))).toBe('pet-protected');
+    expect(reasonOf(log({ kind: 'inventoryItem', itemId: 'crop-old' }))).toBe('item-protected');
+    expect(reasonOf(log({ kind: 'pottedCrop', itemId: 'pot-old', slotId: 0 }))).toBe('item-protected');
+    expect(reasonOf(log({ kind: 'displayedCrop', tileType: 'Boardwalk', localTileIndex: 1, cropId: 'crop-own' }))).toBe('slot-protected');
+    expect(reasonOf(judge('LogItem', {}, s))).toBe('bad-payload');
+  });
+});

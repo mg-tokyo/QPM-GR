@@ -2,7 +2,7 @@
 
 import { formatCoins } from '../../../features/economy/valueCalculator';
 import { onActivePetInfos, type ActivePetInfo } from '../../../store/pets';
-import { getPetSpriteDataUrlWithMutations } from '../../../sprite-v2/compat';
+import { createPetSprite } from '../../components/petSprite';
 import {
   getSpeciesXpPerLevel,
   calculateMaxStrength,
@@ -236,12 +236,7 @@ function createPetCard(
 
   // Sprite
   if (pet.species) {
-    const img = document.createElement('img');
-    img.src = getPetSpriteDataUrlWithMutations(pet.species, pet.mutations ?? []) ?? '';
-    img.dataset.qpmSprite = `pet:${pet.species}`;
-    img.alt = pet.species;
-    img.style.cssText = 'width:36px;height:36px;object-fit:contain;image-rendering:pixelated;flex-shrink:0;';
-    header.appendChild(img);
+    header.appendChild(createPetSprite(pet.species, pet.mutations ?? [], { size: 36 }));
   }
 
   // Name + species

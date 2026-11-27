@@ -2,6 +2,23 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: "3.3.68",
+    date: "2026-11-27",
+    notes: [
+      "Added Seed disposal in Items: pick unwanted seeds from your bag or storage, confirm the total, and QPM throws them into the Wishing Well. You can stop any time and favourited seeds are never shown",
+      "Added a New for journal card in the Journal Checker: it lists the crops and pets the Camera can log right now, and Log all logs them one by one while a Camera is in your bag",
+      "Added search and a Missing variant filter to the Produce and Pets tabs of the Journal Checker",
+      "Added the chance per restock under Celestial items in the game's shop window and Shop panels, with a switch in the Shop Restock window",
+      "Added a search box to the Stats Hub that filters the Garden and Economy tabs by name",
+      "Improved Bad Luck Protection: it now shows the game's own counters when the game sends them, so the numbers are exact, and it picks up every rare crop pair from the game",
+      "Improved the Bad Luck Protection hub tile to show how many outcomes are guaranteed on the next pull, and added a tour and help cards to its window",
+      "Fixed insta Crop Cleanser and the Super Cleanser doing nothing after the latest game update",
+      "Fixed insta mutation potions not working with Amberlit, Dawnbound and Amberbound potions",
+      "Fixed mutation and ability colours and the Charged Abilities panel missing data after the latest game update",
+      "Fixed pet sprites staying blank in the XP Tracker and the sell pets confirmation for pets whose art loads late",
+    ],
+  },
+  {
     version: "3.3.67",
     date: "2026-11-22",
     notes: [

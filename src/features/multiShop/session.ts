@@ -15,7 +15,7 @@ import {
   CapabilityError, FIRST_PANEL, HOST_LABEL_PREFIX, addChrome, addCopy, currentModal, discard, dropChrome, getLastRealName,
   openRealPanel, realOriginals, retire, type CopySpec, type PendingShop, type Session,
 } from './panels';
-import { onHostDestroy, unbindRealView } from './panelView';
+import { onHostDestroy, unbindRealView, type ShopPanelView } from './panelView';
 import { CANCELLED, checkSurface, clearMissingReport, diagnostics, failOpen, reportMissing, type ShopOpenResult } from './probe';
 import { checkModalHost, ensureShopConfigs, findModalHost, getCachedShopBuilds, type ModalHostLike } from './quietBuild';
 import { clearSavedShopLayout, getSavedShopLayout, getShopPick } from './settings';
@@ -26,6 +26,25 @@ export { HOST_LABEL_PREFIX } from './panels';
 
 let session: Session | null = null;
 let opening = false;
+const panelListeners = new Set<() => void>();
+
+function panelsChanged(): void {
+  for (const listener of [...panelListeners]) {
+    try { listener(); } catch { /* a listener's fault is its own */ }
+  }
+}
+
+/** Fires when panels are revealed, added late, discarded, or the session ends; read them with getOpenShopViews. */
+export function onShopPanelsChange(listener: () => void): () => void {
+  panelListeners.add(listener);
+  return () => { panelListeners.delete(listener); };
+}
+
+/** The shown panels' game shop views, the real one included; empty while building or closed. */
+export function getOpenShopViews(): ShopPanelView[] {
+  const s = session;
+  return s && !s.done && s.phase === 'open' ? s.panels.map(p => p.view) : [];
+}
 
 const sidebarLeft = (s: Session): number => petSidebarRightEdge(s.ui, SIDEBAR_GAP_PX);
 
@@ -54,6 +73,7 @@ function openLate(s: Session, shop: PendingShop): void {
     try { s.chrome.add(panel); } catch (error) { dropChrome(s, 'add', error); }
   }
   if (!s.chrome) s.order = [panel.id, ...s.order];
+  panelsChanged();
 }
 
 /** Closes copies whose weather or hours ended and opens picked shops that just opened (W1), behind the others. */
@@ -110,6 +130,7 @@ function finish(s: Session): void {
   s.panels = [];
   s.retired = [];
   s.order = [];
+  panelsChanged();
   // The real view leaves its host before the host is destroyed under it.
   if (s.binding) unbindRealView(s.binding, s.ui);
   s.binding = null;
@@ -164,6 +185,7 @@ function reveal(s: Session): void {
   for (const panel of s.panels) {
     if (!panel.host.destroyed) panel.host.visible = true;
   }
+  panelsChanged();
 }
 
 function frame(s: Session, deltaTimeMs: number): void {
@@ -177,7 +199,9 @@ function frame(s: Session, deltaTimeMs: number): void {
     if (panel.real) continue;
     try { panel.view.draw(deltaTimeMs); } catch { retire(s, panel); }
   }
-  for (const panel of s.retired.splice(0)) discard(s, panel);
+  const discarded = s.retired.splice(0);
+  for (const panel of discarded) discard(s, panel);
+  if (discarded.length > 0) panelsChanged();
   // Escape, a tap outside, the real ✕ or another modal closed the real shop: every copy goes with it.
   if (!s.realPanel?.view.isOpen) {
     finish(s);
