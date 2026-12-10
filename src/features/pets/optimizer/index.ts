@@ -22,6 +22,8 @@ import { getCapturedGameVersion } from '../../../diagnostics/gameVersionCapture'
 import { getAbilityCatalogDrift } from '../data/petAbilities/drift';
 import { FORWARD_COMPAT_ABILITY_IDS } from '../data/petAbilities/definitions';
 
+export { dedupeCollectedPets, getCollectedPetIdentityKey } from './collection';
+
 export type {
   CollectedPet,
   FamilyRankSnapshot,

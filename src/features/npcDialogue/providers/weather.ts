@@ -3,8 +3,8 @@ import { getWeatherDef } from '../../../catalogs/gameCatalogs';
 import { getGardenSnapshot } from '../../garden/bridge';
 import { formatTimeEstimate } from '../../pets/cropBoostTracker';
 import { isRecord } from '../../../utils/typeGuards';
-import { fillTemplate } from '../bubbleTags';
-import { mutationSlot } from '../bubbleIcons';
+import { fillTemplate } from '../lineTemplate';
+import { mutationName } from '../slotNames';
 import type { LineProvider, Voice } from '../types';
 import { voiced } from './voiceText';
 
@@ -67,7 +67,7 @@ export const weatherProvider: LineProvider = {
       if (mutation) {
         return fillTemplate(
           voiced('feature.npcDialogue.line.weather.active', voice, { weather: name, count: cropsWithout(mutation) }),
-          [mutationSlot(mutation)],
+          [mutationName(mutation)],
         );
       }
     }
@@ -78,7 +78,7 @@ export const weatherProvider: LineProvider = {
     const eta = formatTimeEstimate((next.startsAtMs - nowMs) / 60000);
     return fillTemplate(
       voiced('feature.npcDialogue.line.weather.soon', voice, { weather: name, eta }),
-      [mutationSlot(mutation)],
+      [mutationName(mutation)],
     );
   },
 };

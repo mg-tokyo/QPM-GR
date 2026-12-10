@@ -2068,6 +2068,7 @@ const es: Dictionary = {
   'feature.npcDialogue.line.pity.trader': '[VERIFY] Keep at it: {remaining} more <0/> and {outcome} is guaranteed.',
   'feature.npcDialogue.line.abilityProc.neutral': '[VERIFY] {pet} triggered {ability} {ago} ago.',
   'feature.npcDialogue.line.inventoryFull.neutral': '[VERIFY] Your bag is at {count} of {max}. Time to sell or store.',
+  'feature.npcDialogue.coinAmount': '{amount} monedas',
   'feature.npcDialogue.settingTitle': '[VERIFY] NPC dialogue',
   'feature.npcDialogue.settingCaption': '[VERIFY] Garden NPCs can answer Talk with QPM info. Talk again within a few seconds to hear more.',
   'feature.npcDialogue.statusCompanion': '[VERIFY] Companion detected — speaking mainly through it',

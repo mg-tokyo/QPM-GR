@@ -32,10 +32,11 @@ function rewritePayload(rewriter: Rewriter, update: unknown, prev: Record<string
     let line: BubbleLine | null = null;
     try { line = rewriter(npcId, entry as NpcChatBubble); } catch { line = null; }
     if (!line) continue;
+    // The native line's tags index its own markers; on a build that still draws tags they would decorate ours.
     const { tags: _stale, ...rest } = entry;
     out ??= { ...update };
     // ariesAuthored stops Arie's Mod's write wrapper from rewriting this line for its borrowed NPC (speech.ts:57 there).
-    out[npcId] = { ...rest, message: line.message, ...(line.tags ? { tags: line.tags } : {}), qpmAuthored: true, ariesAuthored: true };
+    out[npcId] = { ...rest, message: line.message, qpmAuthored: true, ariesAuthored: true };
   }
   return out ?? update;
 }

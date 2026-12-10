@@ -1,5 +1,5 @@
 import { getInventoryCapacityState } from '../../economy/inventoryCapacity';
-import { fillTemplate } from '../bubbleTags';
+import { fillTemplate } from '../lineTemplate';
 import type { LineProvider, Voice } from '../types';
 import { voiced } from './voiceText';
 

@@ -12,6 +12,7 @@ import { autoStoreDebugApi } from './autoStoreDebug';
 import { wishDebugApi } from './wishDebug';
 import { seedDisposalDebugApi } from './seedDisposalDebug';
 import { journalLogDebugApi } from './journalLogDebug';
+import { teamBuilderDebugApi } from './teamBuilderDebug';
 
 // Console-facing debug surface shared as `QPM` / `QPM_DEBUG_API` when debug
 // globals are enabled. Late-bound entries (stats, catalogs, jotai/atoms
@@ -31,6 +32,7 @@ export const QPM_DEBUG_API = {
   ...wishDebugApi,
   ...seedDisposalDebugApi,
   ...journalLogDebugApi,
+  ...teamBuilderDebugApi,
 };
 
 export const QPM_ACTIVITY_LOG_API = activityLogApi;

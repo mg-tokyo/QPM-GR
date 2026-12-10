@@ -17,8 +17,7 @@ const DEBOUNCE_MS = 45_000;
 interface CompanionSurface {
   isRunning?: () => unknown;
   getNpcId?: () => unknown;
-  // Aries's own type reports say.length === 1; the runtime accepts an options object as arg 2. Type it wide.
-  say?: (message: string, options?: { tags?: Record<number, unknown> }) => unknown;
+  say?: (message: string) => unknown;
 }
 
 type SkipReason = 'not-running' | 'aries-recent' | 'modal-open' | 'no-line' | 'say-threw' | null;
@@ -122,7 +121,7 @@ async function tryInject(deps: CompanionInjectorDeps): Promise<void> {
   }
   const { line } = served;
   try {
-    await c.say(line.message, line.tags ? { tags: line.tags } : {});
+    await c.say(line.message);
   } catch {
     lastSkipReason = 'say-threw';
     armDebounce(deps);

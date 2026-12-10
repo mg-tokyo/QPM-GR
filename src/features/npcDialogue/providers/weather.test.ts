@@ -12,7 +12,8 @@ vi.mock('../../../catalogs/gameCatalogs', () => ({
 }));
 vi.mock('../../garden/bridge', () => ({ getGardenSnapshot: () => null }));
 vi.mock('../../pets/cropBoostTracker', () => ({ formatTimeEstimate: (m: number) => `${Math.round(m)}m` }));
-vi.mock('../bubbleIcons', () => ({ mutationSlot: (m: string) => ({ mutation: m }) }));
+vi.mock('../slotNames', () => ({ mutationName: (m: string) => (m === 'Wet' ? 'Wet' : null) }));
+vi.mock('../../../i18n', () => ({ t: (k: string) => k }));
 vi.mock('./voiceText', () => ({ voiced: (_base: string, _voice: string, p?: Record<string, unknown>) => `${String(p?.weather)} in ${String(p?.eta)} <0/>` }));
 
 import { forecastUrgency, weatherProvider } from './weather';
@@ -30,7 +31,7 @@ describe('weatherProvider', () => {
       { groupId: 'Hydro', weatherId: 'Rain', startsAtMs: now + 9 * 60000, endsAtMs: now + 19 * 60000 },
     ];
     expect(weatherProvider.relevance(now)).toBe(forecastUrgency(9 * 60000));
-    expect(weatherProvider.line('neutral', now)?.message).toBe('Rain in 9m <0/>');
+    expect(weatherProvider.line('neutral', now)?.message).toBe('Rain in 9m Wet');
   });
 
   it('is irrelevant when only non-mutating weather is forecast', () => {

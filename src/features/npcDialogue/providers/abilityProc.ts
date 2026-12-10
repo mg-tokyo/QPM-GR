@@ -2,7 +2,7 @@ import { getAbilityHistorySnapshot, type AbilityHistory } from '../../../store/a
 import { getActivePetInfos } from '../../../store/pets';
 import { getAbilityName } from '../../../utils/game/catalogHelpers';
 import { formatTimeEstimate } from '../../pets/cropBoostTracker';
-import { fillTemplate } from '../bubbleTags';
+import { fillTemplate } from '../lineTemplate';
 import type { LineProvider, Voice } from '../types';
 import { voiced } from './voiceText';
 

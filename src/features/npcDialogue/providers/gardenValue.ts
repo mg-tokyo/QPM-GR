@@ -1,8 +1,8 @@
 import { getGardenSnapshot } from '../../garden/bridge';
 import { calculatePlantValue } from '../../economy/valueCalculator';
 import { isRecord } from '../../../utils/typeGuards';
-import { coinsTag, fillTemplate } from '../bubbleTags';
-import { cropSlot } from '../bubbleIcons';
+import { coinsText, fillTemplate } from '../lineTemplate';
+import { cropName } from '../slotNames';
 import type { LineProvider, Voice } from '../types';
 import { voiced } from './voiceText';
 
@@ -37,7 +37,7 @@ export const gardenValueProvider: LineProvider = {
   line(voice: Voice, nowMs) {
     const best = bestUnpreserved(nowMs);
     return best
-      ? fillTemplate(voiced('feature.npcDialogue.line.gardenValue', voice), [cropSlot(best.species), coinsTag(best.value)])
+      ? fillTemplate(voiced('feature.npcDialogue.line.gardenValue', voice), [cropName(best.species), coinsText(best.value)])
       : null;
   },
 };

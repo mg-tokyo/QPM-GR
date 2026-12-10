@@ -171,7 +171,7 @@ describe('companionInjector', () => {
     startCompanionInjector(deps);
     await vi.advanceTimersByTimeAsync(45_000);
     expect(say).toHaveBeenCalledTimes(1);
-    expect(say).toHaveBeenCalledWith('weather line', {});
+    expect(say).toHaveBeenCalledWith('weather line');
     expect(getCompanionInjectorDiagnostics().injectCount).toBe(1);
     expect(ref.lastLine).toBe('weather');
   });
@@ -186,7 +186,7 @@ describe('companionInjector', () => {
     const { deps, ref } = makeDeps();
     startCompanionInjector(deps);
     await vi.advanceTimersByTimeAsync(45_000);
-    expect(say).toHaveBeenCalledWith('pity line', {});
+    expect(say).toHaveBeenCalledWith('pity line');
     expect(ref.lastLine).toBe('pity');
     expect(ref.state.lastServedAt.pity).toBeDefined();
     expect(ref.state.lastServedAt.weather).toBeUndefined();

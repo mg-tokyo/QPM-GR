@@ -3,9 +3,9 @@ import type { RestockItem } from '../../../utils/restock/types';
 import { isTrackedItem, loadTrackedSet } from '../../../store/restockTracked';
 import { isWeatherGatedShop } from '../../../store/shopRegistry';
 import { formatTimeEstimate } from '../../pets/cropBoostTracker';
-import { fillTemplate } from '../bubbleTags';
-import { eggSlot, itemSlot, seedSlot } from '../bubbleIcons';
-import type { LineProvider, Slot, Voice } from '../types';
+import { fillTemplate } from '../lineTemplate';
+import { eggName, itemName, seedName } from '../slotNames';
+import type { LineProvider, Voice } from '../types';
 import { voiced } from './voiceText';
 
 const WINDOW_MS = 15 * 60000;
@@ -28,14 +28,9 @@ function nextTracked(nowMs: number, weatherShopsOnly: boolean): RestockItem | nu
   return best;
 }
 
-// shop_type is the restock feed's own shop id; the slot factory that finds a sprite wins, else plain text.
-function slotFor(item: RestockItem): Slot {
-  for (const make of [seedSlot, eggSlot, itemSlot]) {
-    const s = make(item.item_id);
-    if (typeof s !== 'string') return s;
-  }
-  return itemSlot(item.item_id);
-}
+// The feed's item_id does not say which catalog it belongs to; the first catalog that names it wins.
+const nameFor = (item: RestockItem): string | null =>
+  seedName(item.item_id) ?? eggName(item.item_id) ?? itemName(item.item_id);
 
 export const restockProvider: LineProvider = {
   id: 'restock',
@@ -49,6 +44,6 @@ export const restockProvider: LineProvider = {
     if (!item) return null;
     const msUntil = (item.estimated_next_timestamp ?? nowMs) - nowMs;
     const eta = formatTimeEstimate(msUntil / 60000);
-    return fillTemplate(voiced('feature.npcDialogue.line.restock', voice, { eta }), [slotFor(item)]);
+    return fillTemplate(voiced('feature.npcDialogue.line.restock', voice, { eta }), [nameFor(item)]);
   },
 };

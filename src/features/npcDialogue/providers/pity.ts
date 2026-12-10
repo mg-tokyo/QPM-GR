@@ -1,9 +1,9 @@
 import type { PityKind } from '../../../catalogs/pityThresholds';
 import { getPitySnapshot, isPityKindEnabled, pityCountedOutcomes } from '../../../store/pityTracker';
 import { getMutationName, getPetSafe, getPlantSafe } from '../../../utils/game/catalogHelpers';
-import { fillTemplate } from '../bubbleTags';
-import { eggSlot, itemSlot, seedSlot } from '../bubbleIcons';
-import type { LineProvider, Slot, Voice } from '../types';
+import { fillTemplate } from '../lineTemplate';
+import { eggName, itemName, seedName } from '../slotNames';
+import type { LineProvider, Voice } from '../types';
 import { voiced } from './voiceText';
 
 const RECENT_MS = 24 * 3600000;
@@ -26,8 +26,8 @@ function closest(nowMs: number): Closest | null {
   return best;
 }
 
-const sourceSlot = (c: Closest): Slot =>
-  c.kind === 'egg' ? eggSlot(c.itemId) : c.kind === 'seed' ? seedSlot(c.itemId) : itemSlot(c.itemId);
+const sourceName = (c: Closest): string | null =>
+  c.kind === 'egg' ? eggName(c.itemId) : c.kind === 'seed' ? seedName(c.itemId) : itemName(c.itemId);
 
 function outcomeName(id: string): string {
   const pet = getPetSafe(id);
@@ -46,7 +46,7 @@ export const pityProvider: LineProvider = {
     return c
       ? fillTemplate(
           voiced('feature.npcDialogue.line.pity', voice, { remaining: c.remaining, outcome: outcomeName(c.outcomeId) }),
-          [sourceSlot(c)],
+          [sourceName(c)],
         )
       : null;
   },

@@ -12,6 +12,7 @@ import { getGardenSnapshot } from '../../../garden/bridge';
 const STRENGTH_BASELINE = 100;
 // The game's own field name for the crystal STR term (strength fn param and modifier key, spec F13/F28).
 const STRENGTH_MODIFIER = 'strengthBonus';
+const HUNGER_MODIFIER = 'hungerRateMultiplier';
 
 export interface AbilityRateContext {
   isNocturnal: boolean;
@@ -52,6 +53,11 @@ export function getActiveCrystalTypes(): Set<string> {
 
 export function getCrystalStrengthBonus(dayCycle: DayCycleData = getDayCycle()): number {
   return crystalModifierValue(dayCycle.crystalModifiers, STRENGTH_MODIFIER, getActiveCrystalTypes()) ?? 0;
+}
+
+/** Drain multiplier from active crystals (1 = none); null while the modifier table is unparsed. */
+export function getCrystalHungerMultiplier(dayCycle: DayCycleData = getDayCycle()): number | null {
+  return crystalModifierValue(dayCycle.crystalModifiers, HUNGER_MODIFIER, getActiveCrystalTypes());
 }
 
 export interface StageRate {

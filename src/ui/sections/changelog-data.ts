@@ -2,6 +2,14 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: "3.3.69",
+    date: "2026-12-10",
+    notes: [
+      "Fixed NPC dialogue showing <0/> in place of crop, seed, mutation and coin names after the latest game update",
+      "Fixed NPC dialogue sometimes naming crops by their internal id, such as MoonCelestial, right after a reload",
+    ],
+  },
+  {
     version: "3.3.68",
     date: "2026-11-27",
     notes: [

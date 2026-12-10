@@ -31,15 +31,14 @@ describe('talkInterceptor', () => {
 
   it('rewrites a fresh Talk entry and stamps both markers', () => {
     const f = fakeAtom();
-    installTalkInterceptor(f.atom, () => ({ message: 'qpm <0/>', tags: { 0: { mutation: 'Wet' } } }));
+    installTalkInterceptor(f.atom, () => ({ message: 'qpm line' }));
     f.send(talk('NPC_Reina'));
     expect(f.calls[0]).toEqual({
       NPC_Reina: {
         seq: 0,
         playerId: 'NPC_Reina',
-        message: 'qpm <0/>',
+        message: 'qpm line',
         timestamp: 1,
-        tags: { 0: { mutation: 'Wet' } },
         qpmAuthored: true,
         ariesAuthored: true,
       },

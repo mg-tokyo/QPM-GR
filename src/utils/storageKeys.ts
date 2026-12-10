@@ -25,6 +25,9 @@ export const QPM_STORAGE_KEYS = [
   'qpm.petHatchingTracker.knownPetIds.v1',
   'qpm.hatchStats.v1',
 
+  // Hunger drain learned per species (PET-1.3)
+  'qpm.hungerDrain.v1',
+
   // Bad Luck Protection observed streaks
   'qpm.pityTracker.v1',
   'qpm.pityTracker.log.v1',

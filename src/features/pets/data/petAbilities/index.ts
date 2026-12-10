@@ -9,7 +9,15 @@ export {
   getPetChargedAbility,
 } from './stats';
 export type { AbilityRateContext, DayAverageRate, StageRate } from './dayStage';
-export { averageOverDayCycle, compoundingChancePerSecond, getAbilityRateContext, stageStrengthBonus } from './dayStage';
+export {
+  averageOverDayCycle,
+  compoundingChancePerSecond,
+  computeStageRate,
+  getAbilityRateContext,
+  getCrystalHungerMultiplier,
+  getCrystalStrengthBonus,
+  stageStrengthBonus,
+} from './dayStage';
 export {
   getAbilityTier,
   getAbilityFamilySiblings,

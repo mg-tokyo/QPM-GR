@@ -40,6 +40,7 @@ import { startSuperCleanser } from '../features/superCleanser';
 import { startGardenQol } from '../features/gardenQol/index';
 import { startCropBoostTracker } from '../features/pets/cropBoostTracker';
 import { startPetOptimizer } from '../features/pets/optimizer';
+import { startHungerDrain } from '../features/pets/hungerDrain';
 import { startHungerAlarm } from '../features/pets/hungerAlarm';
 import { startTroughAlarm } from '../features/pets/troughAlarm';
 import { startChargedReadyAlarm } from '../features/chargedAbilities';
@@ -233,6 +234,7 @@ export async function runFeaturePhases(cfg: QpmConfig): Promise<void> {
   // Phase 8: Non-critical features (can load after UI is visible)
   startCropBoostTracker();
   startPetOptimizer();
+  startHungerDrain();
   if (areAlertsWipEnabled()) {
     startHungerAlarm();
     startTroughAlarm();
